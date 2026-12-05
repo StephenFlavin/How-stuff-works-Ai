@@ -1,8 +1,8 @@
 import { Fragment, useRef, useState } from "react";
 import { C } from "../../theme.js";
 import { STEPS } from "../../content.js";
-import { useAnimationFrame } from "../../lib/hooks.js";
-import { Term, Button, Label } from "../../ui/index.js";
+import { useAnimationFrame, useElementWidth, useCoarsePointer } from "../../lib/hooks.js";
+import { Term, Button, Label, Segmented } from "../../ui/index.js";
 
 export const meta = {
   title: "The whole pipeline",
@@ -11,6 +11,7 @@ export const meta = {
 };
 
 export function Body() {
+  const coarse = useCoarsePointer();
   return (
     <>
       <p>
@@ -23,7 +24,7 @@ export function Body() {
       <p>
         None of that was programmed by hand. <Term k="pretraining">Pretraining</Term> on next-token prediction set every weight;
         supervised examples and preference or reward training turned the autocomplete into an assistant; and small adapters such as
-        LoRA tailor it cheaply. Hover or focus any stage below for a one-line reminder, or press play to follow one token through.
+        LoRA tailor it cheaply. {coarse ? "Tap" : "Hover or focus"} any stage for a one-line reminder, or press play to follow one token through.
       </p>
     </>
   );
@@ -68,7 +69,7 @@ const CSS = `
 .recap-node:hover, .recap-node:focus-visible { border-color: var(--ink-2); transform: translateY(-1px); }
 .recap-node.is-now { border-color: var(--amber); background: var(--amber-tint); }
 .recap-node.is-optional { border-style: dashed; }
-.recap-node .n { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
+.recap-node .n { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
 .recap-node .l { font-family: var(--font-serif); font-weight: 700; font-size: 16px; line-height: 1.15; }
 .recap-node .s { font-size: 12px; color: var(--ink-2); line-height: 1.3; }
 .recap-group {
@@ -85,7 +86,7 @@ const CSS = `
 .recap-detail { min-height: 92px; }
 .recap-beyond { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px 18px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
 .recap-beyond b { color: var(--ink); }
-.recap-beyond a { color: var(--ink); text-decoration: none; border-bottom: 1px dotted var(--violet); }
+.recap-beyond a { color: var(--ink); text-decoration: underline dotted var(--violet); text-underline-offset: 3px; }
 @media (max-width: 760px) {
   .recap-lane { flex-direction: column; }
   .recap-arrow { transform: rotate(90deg); }
@@ -94,6 +95,39 @@ const CSS = `
   .recap-group { flex: 0 0 auto; }
   .recap-loop { display: none; }
 }
+/* inline links: vertical padding grows the tap box without moving the text */
+.recap-beyond a { padding: 10px 0; }
+@media (pointer: coarse) {
+  .recap-group-head a { display: inline-flex; align-items: center; min-height: 36px; margin: -10px 0; }
+}
+/* phones: one lane at a time, as a vertical list with the detail opened under the current stage */
+.rn-lane { display: flex; flex-direction: column; gap: 0; }
+.rn-node {
+  display: grid; grid-template-columns: 28px 1fr auto; align-items: center; column-gap: 8px; width: 100%; text-align: left;
+  font: inherit; color: var(--ink); background: var(--raised); border: 1.5px solid var(--line); border-radius: 10px;
+  padding: 8px 10px; min-height: 48px; cursor: pointer;
+}
+.rn-node.is-optional { border-style: dashed; }
+.rn-node.is-sel { border-color: var(--ink-2); }
+.rn-node.is-now { border-color: var(--amber); background: var(--amber-tint); }
+.rn-node .n { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-align: center; }
+.rn-node .l { font-family: var(--font-serif); font-weight: 700; font-size: 16px; line-height: 1.15; }
+.rn-node .s { font-size: 12.5px; color: var(--ink-2); line-height: 1.3; }
+.rn-node > span:nth-child(2) { line-height: 1.25; }
+.rn-node .chev { font-size: 14px; color: var(--muted); transition: transform .2s; }
+.rn-node[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.rn-detail { margin: 6px 0 0 14px; padding: 8px 12px 4px; border-left: 3px solid var(--amber); background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.5; }
+.rn-detail .ex { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-2); margin-top: 4px; }
+.rn-detail a { display: flex; align-items: center; min-height: 38px; font-family: var(--font-mono); font-size: 12px; color: var(--ink); text-decoration: none; }
+.rn-detail a span { border-bottom: 1px dotted var(--violet); }
+.rn-arrow { text-align: center; color: var(--muted); font-size: 13px; line-height: 1; padding: 3px 0; }
+.rn-group { border: 1.5px solid var(--violet); background: var(--violet-tint); border-radius: 12px; padding: 0 6px 6px; }
+.rn-group-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); padding: 0 4px; }
+.rn-group-head a { display: inline-flex; align-items: center; min-height: 38px; color: var(--ink); font-weight: 700; text-decoration: none; }
+.rn-group-head a span { border-bottom: 1px dotted var(--violet); }
+.rn-foot { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-align: center; padding-top: 6px; }
+.rn-more summary { display: flex; align-items: center; min-height: 40px; cursor: pointer; font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .rn-node .chev { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .recap-node { transition: none; } .recap-node:hover { transform: none; } }
 `;
 
@@ -110,9 +144,28 @@ function Node({ d, now, onShow }) {
     </a>
   );
 }
+function BeyondList() {
+  return (
+    <ul className="recap-beyond">
+      <li><b>Scaling laws.</b> Loss falls smoothly and predictably as parameters, data and compute grow, which is how labs plan training runs.</li>
+      <li><b>Mixture of experts.</b> A router sends each token to a few of many MLPs: more knowledge for the same compute (touched on in <a href="#/block">the block step</a>).</li>
+      <li><b>Quantisation and inference tricks.</b> Fewer bits per weight, KV caching, batching, and drafting several tokens at once to check in parallel.</li>
+      <li><b>Multimodality.</b> Images and audio cut into patches or frames and embedded as tokens alongside text.</li>
+      <li><b>Tool use and agents.</b> The model writes a call (search, code, a calculator), reads the result back as tokens, and keeps going in a loop.</li>
+    </ul>
+  );
+}
+function Beyond() {
+  return (
+    <div style={{ borderTop: `1px solid ${C.line2}`, paddingTop: 12 }}>
+      <Label>Still beyond this explainer</Label>
+      <BeyondList />
+    </div>
+  );
+}
 const Arrow = () => <span className="recap-arrow" aria-hidden="true">→</span>;
 
-export function Visual() {
+function WideVisual() {
   const [hover, setHover] = useState(null);
   const [play, setPlay] = useState(null); // { lane: "infer" | "train", i }
   const acc = useRef(0);
@@ -148,9 +201,9 @@ export function Visual() {
           <Button small variant="secondary" onClick={() => start("train")}>▶ Follow training</Button>
         </div>
         <div className="row" style={{ gap: 6 }}>
-          <Button small variant="secondary" onClick={() => stepBy(-1)} disabled={!play || play.i === 0} aria-label="previous stage">‹</Button>
+          <Button small variant="secondary" onClick={() => stepBy(-1)} disabled={!play || play.i === 0} aria-label="previous stage" style={{ minWidth: 38 }}>‹</Button>
           <span className="caption" style={{ minWidth: 54, textAlign: "center" }}>{play ? `${play.i + 1} / ${lane.length}` : "–"}</span>
-          <Button small variant="secondary" onClick={() => stepBy(1)} disabled={!play || play.i === lane.length - 1} aria-label="next stage">›</Button>
+          <Button small variant="secondary" onClick={() => stepBy(1)} disabled={!play || play.i === lane.length - 1} aria-label="next stage" style={{ minWidth: 38 }}>›</Button>
         </div>
       </div>
 
@@ -211,17 +264,119 @@ export function Visual() {
         )}
       </div>
 
-      {/* beyond */}
-      <div style={{ borderTop: `1px solid ${C.line2}`, paddingTop: 12 }}>
-        <Label>Still beyond this explainer</Label>
-        <ul className="recap-beyond">
-          <li><b>Scaling laws.</b> Loss falls smoothly and predictably as parameters, data and compute grow, which is how labs plan training runs.</li>
-          <li><b>Mixture of experts.</b> A router sends each token to a few of many MLPs: more knowledge for the same compute (touched on in <a href="#/block">the block step</a>).</li>
-          <li><b>Quantisation and inference tricks.</b> Fewer bits per weight, KV caching, batching, and drafting several tokens at once to check in parallel.</li>
-          <li><b>Multimodality.</b> Images and audio cut into patches or frames and embedded as tokens alongside text.</li>
-          <li><b>Tool use and agents.</b> The model writes a call (search, code, a calculator), reads the result back as tokens, and keeps going in a loop.</li>
-        </ul>
-      </div>
+      <Beyond />
     </div>
   );
+}
+
+// ---------------------------------------------------------------------------
+// Phones: one lane at a time (Inference / Training), a compact vertical list,
+// and the detail opens right under the current stage. Tapping a stage selects
+// it; the detail holds the link to its step.
+// ---------------------------------------------------------------------------
+function NarrowNode({ d, open, now, onTap }) {
+  return (
+    <div>
+      <button type="button" className={`rn-node ${now ? "is-now" : ""} ${open ? "is-sel" : ""} ${d.optional ? "is-optional" : ""}`}
+        aria-expanded={open} onClick={() => onTap(d.id)}>
+        <span className="n">{d.n}</span>
+        <span>
+          <span className="l">{d.label}</span>
+          {d.sub && <span className="s"> · {d.sub}{d.optional ? " (optional)" : ""}</span>}
+        </span>
+        <span className="chev" aria-hidden="true">›</span>
+      </button>
+      {open && (
+        <div className="rn-detail" aria-live="polite">
+          <div>{d.sum}</div>
+          <div className="ex"><span style={{ color: C.apple, fontWeight: 700 }}>apple ›</span> {d.ex}</div>
+          <a href={`#/${d.step}`}><span>open “{stepTitle(d.step)}”</span>&nbsp;→</a>
+          {d.extra && <a href={`#/${d.extra.step}`} style={{ marginTop: -8 }}><span>also: “{stepTitle(d.extra.step)}”</span>&nbsp;→</a>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NarrowVisual() {
+  const [laneKey, setLaneKey] = useState("infer");
+  const [sel, setSel] = useState(null);
+  const [play, setPlay] = useState(null); // { i, done }
+  const acc = useRef(0);
+  const lane = laneKey === "train" ? TRAIN : INFER;
+
+  useAnimationFrame((dt) => {
+    acc.current += dt;
+    if (acc.current < 2.2) return;
+    acc.current = 0;
+    if (play.i + 1 >= lane.length) setPlay({ ...play, done: true });
+    else setPlay({ ...play, i: play.i + 1 });
+  }, !!play && !play.done);
+
+  const switchLane = (k) => { setLaneKey(k); setPlay(null); setSel(null); };
+  const start = () => { acc.current = 0; setSel(null); setPlay({ i: 0 }); };
+  const stepBy = (k) => {
+    const cur = play ? play.i : lane.findIndex((d) => d.id === sel);
+    const i = Math.max(0, Math.min(lane.length - 1, cur + k));
+    acc.current = 0; setSel(null); setPlay({ i, done: true });
+  };
+  const tap = (id) => {
+    const i = lane.findIndex((d) => d.id === id);
+    if (i < 0) { setPlay(null); setSel(sel === id ? null : id); return; } // the block header
+    const openNow = play ? lane[play.i].id === id : sel === id;
+    if (openNow) { setPlay(null); setSel(null); } else { acc.current = 0; setSel(null); setPlay({ i, done: true }); }
+  };
+  const openId = play ? lane[play.i].id : sel;
+  const cur = play ? play.i : -1;
+  const node = (d) => <NarrowNode key={d.id} d={d} open={openId === d.id} now={play && openId === d.id} onTap={tap} />;
+  const arrow = (k) => <div key={k} className="rn-arrow" aria-hidden="true">↓</div>;
+
+  return (
+    <div className="stack" style={{ gap: 12, maxWidth: 620, margin: "0 auto" }}>
+      <style>{CSS}</style>
+      <Segmented ariaLabel="which pipeline" value={laneKey} onChange={switchLane}
+        options={[{ value: "infer", label: "Inference" }, { value: "train", label: "Training" }]} />
+      <div className="caption" style={{ marginTop: -4 }}>
+        {laneKey === "infer" ? "Every time it writes a token · milliseconds." : "Once, before you ever chat · weeks to months."} Tap a stage to open it.
+      </div>
+      <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+        <Button small onClick={start} style={{ flex: "1 1 auto" }}>▶ {laneKey === "infer" ? "Follow one token" : "Follow training"}</Button>
+        <Button small variant="secondary" onClick={() => stepBy(-1)} disabled={cur <= 0 && !sel} aria-label="previous stage" style={{ minWidth: 42, minHeight: 40 }}>‹</Button>
+        <span className="caption" style={{ minWidth: 40, textAlign: "center" }}>{cur >= 0 ? `${cur + 1}/${lane.length}` : "–"}</span>
+        <Button small variant="secondary" onClick={() => stepBy(1)} disabled={cur === lane.length - 1} aria-label="next stage" style={{ minWidth: 42, minHeight: 40 }}>›</Button>
+      </div>
+
+      {laneKey === "infer" ? (
+        <div className="rn-lane">
+          {INFER.slice(0, 3).flatMap((d, i) => [node(d), arrow(`a${i}`)])}
+          <div className="rn-group">
+            <div className="rn-group-head">
+              <a href={`#/${BLOCK.step}`}><span>block × N</span>&nbsp;→</a>
+              <span>repeated N ≈ 30–100×</span>
+            </div>
+            {node(INFER[3])}{arrow("ag")}{node(INFER[4])}
+          </div>
+          {INFER.slice(5).flatMap((d, i) => [arrow(`b${i}`), node(d)])}
+          <div className="rn-foot">↺ the new token goes back in at step 1</div>
+        </div>
+      ) : (
+        <div className="rn-lane">
+          {TRAIN.flatMap((d, i) => (i ? [arrow(`t${i}`), node(d)] : [node(d)]))}
+          <div className="rn-foot">↓ these set the weights that inference uses</div>
+        </div>
+      )}
+
+      <details className="rn-more" style={{ borderTop: `1px solid ${C.line2}`, paddingTop: 4 }}>
+        <summary>Still beyond this explainer ›</summary>
+        <BeyondList />
+      </details>
+    </div>
+  );
+}
+
+// The horizontal two-lane board needs ~860px; below that (phones, phone landscape,
+// tablets) the one-lane-at-a-time vertical list reads far better than a squeezed board.
+export function Visual() {
+  const [measure, width] = useElementWidth(1000);
+  return <div ref={measure} style={{ width: "100%", minWidth: 0 }}>{width < 860 ? <NarrowVisual /> : <WideVisual />}</div>;
 }

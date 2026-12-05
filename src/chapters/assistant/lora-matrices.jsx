@@ -2,10 +2,10 @@
 // update T (full rank, decaying spectrum), and the best rank-r LoRA update
 // dW = B.A built from T's top-r singular directions. Everything is computed
 // here in JS from a fixed seed.
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { C } from "../../theme.js";
 import { rng, clamp } from "../../lib/math.js";
-import { useAnimationFrame, useReducedMotion } from "../../lib/hooks.js";
+import { useAnimationFrame, useReducedMotion, useElementWidth } from "../../lib/hooks.js";
 import { Button, Slider, Caption, Legend, useTip } from "../../ui/index.js";
 
 const N = 24;
@@ -90,21 +90,8 @@ const maxAbs = (M) => Math.max(...M.flat().map(Math.abs));
 const SCALE = { W: maxAbs(model.W) * 0.9, D: maxAbs(model.T) * 0.75, B: maxAbs(model.Bstar) * 0.8, A: Math.max(maxAbs(model.Astar), maxAbs(model.A0)) * 0.8 };
 const errs = Array.from({ length: RMAX }, (_, k) => relErr(model.T, matmul(model.Bstar, model.Astar, k + 1), model.tNorm));
 
-/** Width of an element (callback-ref based), for picking a compact layout on phones. */
-export function useWidth(initial = 600) {
-  const [el, setEl] = useState(null);
-  const [w, setW] = useState(initial);
-  useEffect(() => {
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setW(entry.contentRect.width));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [el]);
-  return [setEl, w];
-}
-
 export function MatrixPanel() {
-  const [attachSize, width] = useWidth();
+  const [attachSize, width] = useElementWidth(600);
   const narrow = width < 470;
   const reduced = useReducedMotion();
   const [rank, setRank] = useState(4);
@@ -143,9 +130,40 @@ export function MatrixPanel() {
   const H = row2 + 18 + S2 + 34;
   const chartH = S2;
 
+  const controls = (
+    <div className="row" style={{ alignItems: "flex-end", gap: narrow ? 10 : 16 }}>
+      <div style={{ flex: "1 1 220px" }}>
+        <Slider label="rank r" value={rank} min={1} max={RMAX} step={1} onChange={setRank} color={C.violet}
+          format={(v) => `${v}  ·  ${Math.round(err * 100)}% error left`} ticks={narrow ? undefined : ["1", "4", "8"]} />
+      </div>
+      <Button variant="secondary" small onClick={startTraining} disabled={playing}>▶ Train from B = 0</Button>
+    </div>
+  );
+  const legend = <Legend items={[{ label: narrow ? "frozen (grey)" : "frozen weight (grey)", color: C.muted }, { label: "positive", color: C.violet }, { label: "negative", color: C.amber }]} />;
+
+  if (narrow) {
+    return (
+      <div className="stack" style={{ gap: 12 }}>
+        <div ref={attachSize} style={{ width: "100%", minWidth: 0 }}><div style={{ position: "relative" }} ref={attachTip}>
+          <div className="stack" style={{ gap: 12 }}>
+            <NarrowTop w={width} rank={rank} B={B} A={A} D={D} train={train} err={err} tipOn={tipOn} />
+            {controls}
+            <NarrowErrors w={width} rank={rank} setRank={setRank} tipOn={tipOn} />
+            <NarrowPair w={width} residual={residual} tipOn={tipOn} />
+          </div>
+          {tipNode}
+        </div></div>
+        {legend}
+        <Caption>
+          Each row of ΔW mixes just r patterns, so low ranks look striped. Bars: the best possible rank-r fit; tap one to pick that rank. Tap any cell for its value.
+        </Caption>
+      </div>
+    );
+  }
+
   return (
     <div className="stack">
-      <div ref={attachSize}><div style={{ position: "relative" }} ref={attachTip}>
+      <div ref={attachSize} style={{ width: "100%", minWidth: 0 }}><div style={{ position: "relative" }} ref={attachTip}>
         <svg viewBox={`0 0 ${W1} ${H}`} width="100%" role="img"
           aria-label={`Frozen W plus LoRA update B times A at rank ${rank}; it captures ${Math.round((1 - err * err) * 100)}% of the target update's energy.`}>
           <text x={xW} y={24} fontSize={narrow ? 13 : 15} fill={C.ink} className="serif" fontWeight={700}>
@@ -214,19 +232,102 @@ export function MatrixPanel() {
         {tipNode}
       </div></div>
 
-      <div className="row" style={{ alignItems: "flex-end", gap: 16 }}>
-        <div style={{ flex: "1 1 220px" }}>
-          <Slider label="rank r" value={rank} min={1} max={RMAX} step={1} onChange={setRank} color={C.violet}
-            format={(v) => `${v}  ·  ${Math.round(err * 100)}% error left`} ticks={["1", "4", "8"]} />
-        </div>
-        <Button variant="secondary" small onClick={startTraining} disabled={playing}>▶ Train from B = 0</Button>
-      </div>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <Legend items={[{ label: "frozen weight (grey)", color: C.muted }, { label: "positive", color: C.violet }, { label: "negative", color: C.amber }]} />
-      </div>
+      {controls}
+      <div className="row" style={{ justifyContent: "space-between" }}>{legend}</div>
       <Caption>
         Each row of ΔW is a mix of just r patterns, so low ranks look striped. The bars are the best possible rank-r fit (what LoRA can at most reach); error = size of “still missing” ÷ size of target.
       </Caption>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Phone layout: laid out in real pixels at the measured width (no viewBox
+// scaling), split in three so the rank slider sits right under ΔW and the
+// error-by-rank bars double as big rank buttons.
+// ---------------------------------------------------------------------------
+function NarrowTop({ w, rank, B, A, D, train, err, tipOn }) {
+  const c = Math.min(7, (w - 44) / (2 * N + RMAX)), S = N * c;
+  const gap = 24, total = S + gap + RMAX * c + 8 + S;
+  const xW = Math.max(0, (w - total) / 2), xB = xW + S + gap, xD = xB + RMAX * c + 8;
+  const top = Math.max(62, 30 + RMAX * c); // the title sits left of A's tallest extent
+  const H = top + S + 38;
+  return (
+    <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} style={{ display: "block" }} role="img"
+      aria-label={`Frozen W plus LoRA update B times A at rank ${rank}; it captures ${Math.round((1 - err * err) * 100)}% of the target update's energy.`}>
+      <text x={xW} y={18} fontSize={17} fill={C.ink} className="serif" fontWeight={700}>
+        W<tspan fill={C.muted} fontWeight={400}> + </tspan><tspan fill={C.violet}>(α/r)·B·A</tspan>
+      </text>
+      <text x={xW} y={36} fontSize={11.5} fill={C.muted}>what the layer uses</text>
+      <text x={xW} y={top - 8} fontSize={12} fill={C.ink} fontWeight={700}>W (frozen)</text>
+      <Heat M={model.W} x={xW} y={top} cell={c} scale={SCALE.W} mono tipOn={tipOn} name="W" />
+      <text x={xW} y={top + S + 17} fontSize={12} fill={C.muted}>576 weights</text>
+      <text x={xW + S + gap / 2} y={top + S / 2 + 7} fontSize={22} fill={C.ink2} textAnchor="middle">+</text>
+
+      <Heat M={B.map((row) => row.slice(0, rank))} x={xB + (RMAX - rank) * c} y={top} cell={c} scale={SCALE.B} tipOn={tipOn} name="B" />
+      <text x={xB + RMAX * c - 1} y={top + S + 17} fontSize={12.5} fill={C.violet} fontWeight={700} textAnchor="end">B</text>
+      <text x={xB + RMAX * c - 1} y={top + S + 32} fontSize={11.5} fill={C.muted} textAnchor="end">24×{rank}</text>
+      <Heat M={A.slice(0, rank)} x={xD} y={top - 6 - rank * c} cell={c} scale={SCALE.A} tipOn={tipOn} name="A" />
+      <text x={xD - 6} y={top - 6 - (rank * c) / 2 + 4} fontSize={12.5} fill={C.violet} fontWeight={700} textAnchor="end">A</text>
+      <text x={xD + S} y={top - 11 - rank * c} fontSize={11.5} fill={C.muted} textAnchor="end">{rank}×24</text>
+
+      <Heat M={D} x={xD} y={top} cell={c} scale={SCALE.D} tipOn={tipOn} name="ΔW" ref2={model.T} />
+      <text x={xD} y={top + S + 17} fontSize={12} fill={C.ink} fontWeight={700}>ΔW = B·A</text>
+      <text x={xD} y={top + S + 32} fontSize={11.5} fill={C.muted}>{2 * N * rank} trained</text>
+      {train < 1 && (<g>
+        <rect x={xD + S / 2 - Math.min(62, S / 2 - 2)} y={top + S / 2 - 12} width={Math.min(124, S - 4)} height={24} rx={12} fill={C.surface} stroke={C.violet} />
+        <text x={xD + S / 2} y={top + S / 2 + 4} textAnchor="middle" fontSize={11.5} fill={C.ink} fontWeight={700}>
+          {train === 0 ? "ΔW = 0" : `training ${Math.floor(train * 100)}%`}
+        </text></g>
+      )}
+    </svg>
+  );
+}
+
+function NarrowErrors({ w, rank, setRank, tipOn }) {
+  const left = 36, ch = 64, top = 24, H = top + ch + 22;
+  const slot = (w - left) / RMAX, bw = Math.min(26, slot - 8);
+  return (
+    <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} style={{ display: "block" }} role="group" aria-label="Error left at each rank; tap a bar to choose that rank">
+      <text x={0} y={12} fontSize={12} fill={C.ink} fontWeight={700}>error left, by rank</text>
+      <text x={w} y={12} fontSize={11.5} fill={C.muted} textAnchor="end">tap a bar</text>
+      {[0, 0.5, 1].map((g) => (
+        <g key={g}>
+          <line x1={left - 2} x2={w} y1={top + ch * (1 - g)} y2={top + ch * (1 - g)} stroke={C.line2} />
+          <text x={left - 6} y={top + ch * (1 - g) + 4} fontSize={11} fill={C.muted} textAnchor="end">{g * 100}%</text>
+        </g>
+      ))}
+      {errs.map((ev, k) => {
+        const x = left + k * slot, bx = x + (slot - bw) / 2;
+        const h = Math.max(2, ev * ch);
+        const on = k + 1 === rank;
+        return (
+          <g key={k} {...tipOn(`rank ${k + 1}: ${Math.round(ev * 100)}% error left · ${2 * N * (k + 1)} params`)} style={{ cursor: "pointer" }}
+            onClick={() => setRank(k + 1)} role="button" aria-label={`rank ${k + 1}`} aria-pressed={on}>
+            <rect x={x} y={0} width={slot} height={H} fill="transparent" />
+            <rect x={bx} y={top + ch - h} width={bw} height={h} rx={3} fill={on ? C.violet : C.line} />
+            <text x={x + slot / 2} y={top + ch + 16} fontSize={12} fill={on ? C.ink : C.muted} textAnchor="middle" fontWeight={on ? 700 : 400}>{k + 1}</text>
+            {on && <text x={x + slot / 2} y={top + ch - h - 5} fontSize={11.5} fill={C.ink} textAnchor="middle" fontWeight={700}>{Math.round(ev * 100)}%</text>}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function NarrowPair({ w, residual, tipOn }) {
+  const gap = 28, S2 = Math.min(150, (w - gap) / 2, N * Math.min(7, (w - 44) / (2 * N + RMAX))), c2 = S2 / N; // never bigger than W
+  const x1 = Math.max(0, (w - 2 * S2 - gap) / 2), x2 = x1 + S2 + gap;
+  const top = 20, H = top + S2 + 22;
+  return (
+    <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} style={{ display: "block" }} role="img" aria-label="The full target update, and what the rank-r update still misses">
+      <text x={x1} y={13} fontSize={12} fill={C.ink} fontWeight={700}>target update</text>
+      <Heat M={model.T} x={x1} y={top} cell={c2} scale={SCALE.D} tipOn={tipOn} name="target" />
+      <text x={x1} y={top + S2 + 17} fontSize={11.5} fill={C.muted}>full rank</text>
+      <text x={x1 + S2 + gap / 2} y={top + S2 / 2 + 6} fontSize={18} fill={C.ink2} textAnchor="middle">−</text>
+      <text x={x2} y={13} fontSize={12} fill={C.ink} fontWeight={700}>still missing</text>
+      <Heat M={residual} x={x2} y={top} cell={c2} scale={SCALE.D} tipOn={tipOn} name="missing" />
+      <text x={x2} y={top + S2 + 17} fontSize={11.5} fill={C.muted}>target − ΔW</text>
+    </svg>
   );
 }
