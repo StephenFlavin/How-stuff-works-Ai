@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { C } from "../../theme.js";
 import { Term, Segmented, Slider, Caption, Label, Legend, Button, useTip } from "../../ui/index.js";
 import { clamp, softmax } from "../../lib/math.js";
-import { useTween, useReducedMotion } from "../../lib/hooks.js";
+import { useTween, useReducedMotion, useElementWidth, useNarrow } from "../../lib/hooks.js";
 
 export const meta = {
   title: "The transformer block",
@@ -76,47 +76,118 @@ const STEPS = [...SOURCES.map((s, i) => ({ ...s, i })), {
 }];
 
 function Diagram({ t, step }) {
+  const [measureRef, vw] = useElementWidth(600);
+  const k = Math.max(1, 600 / Math.max(300, vw)); // keep text >= its nominal px size when the column is narrower than 600
   // horizontal stream at y=112; four sublayer branches.
   const Y = 112, BY = 46;
   const xs = [96, 196, 316, 416];
-  const branch = (k) => {
-    const x0 = xs[k], x1 = x0 + 70, s = SOURCES[k + 1];
-    const f = clamp(t - k, 0, 1); // progress of this branch
-    const live = step === k + 1;
+  const branch = (bi) => {
+    const x0 = xs[bi], x1 = x0 + 70, s = SOURCES[bi + 1];
+    const f = clamp(t - bi, 0, 1); // progress of this branch
+    const live = step === bi + 1;
     const lit = f > 0;
     // travelling dot along up-across-down path (lengths 66, 70, 66)
     const L = f * 202;
     const dot = L < 66 ? [x0, Y - L] : L < 136 ? [x0 + (L - 66), BY] : [x1, BY + (L - 136)];
     return (
-      <g key={k}>
+      <g key={bi}>
         <path d={`M${x0},${Y} L${x0},${BY} L${x1},${BY} L${x1},${Y}`} fill="none" stroke={lit ? s.color : C.line} strokeWidth={lit ? 2 : 1.5} />
-        <circle cx={x0} cy={(Y + BY) / 2 + 8} r={8} fill={C.surface} stroke={C.muted} strokeWidth={1.2} />
-        <text x={x0} y={(Y + BY) / 2 + 11} textAnchor="middle" fontSize={8} fill={C.muted}>N</text>
+        <circle cx={x0} cy={(Y + BY) / 2 + 8} r={9} fill={C.surface} stroke={C.muted} strokeWidth={1.2} />
+        <text x={x0} y={(Y + BY) / 2 + 11} textAnchor="middle" fontSize={11 * k} fill={C.muted}>N</text>
         <rect x={x0 + 8} y={BY - 16} width={54} height={32} rx={6} fill={live ? s.color : C.raised} stroke={s.color} strokeWidth={1.5} />
-        <text x={x0 + 35} y={BY + 4} textAnchor="middle" fontSize={13} fontWeight={700} fill={live ? C.surface : C.ink}>{s.kind === "attn" ? "Attn" : "MLP"}</text>
+        <text x={x0 + 35} y={BY + 4} textAnchor="middle" fontSize={13 * k} fontWeight={700} fill={live ? C.surface : C.ink}>{s.kind === "attn" ? "Attn" : "MLP"}</text>
         <circle cx={x1} cy={Y} r={9} fill={lit ? s.color : C.surface} stroke={s.color} strokeWidth={1.5} />
-        <text x={x1} y={Y + 4.5} textAnchor="middle" fontSize={13} fontWeight={700} fill={lit ? C.surface : s.color}>+</text>
+        <text x={x1} y={Y + 4.5} textAnchor="middle" fontSize={13 * k} fontWeight={700} fill={lit ? C.surface : s.color}>+</text>
         {live && f > 0 && f < 1 && <circle cx={dot[0]} cy={dot[1]} r={5} fill={C.amber} stroke={C.surface} strokeWidth={2} />}
       </g>
     );
   };
   return (
+    <div ref={measureRef} style={{ width: "100%", minWidth: 0 }}>
     <svg viewBox="0 0 600 152" width="100%" style={{ display: "block" }}>
       {[0, 1].map((b) => (
         <g key={b}>
           <rect x={xs[2 * b] - 14} y={8} width={xs[2 * b + 1] + 70 - xs[2 * b] + 28} height={126} rx={10} fill="none" stroke={C.line} strokeDasharray="4 4" />
-          <text x={xs[2 * b] - 6} y={23} fontSize={11.5} fill={C.muted}>block {b + 1}</text>
+          <text x={xs[2 * b] - 6} y={23} fontSize={11.5 * k} fill={C.muted}>block {b + 1}</text>
         </g>
       ))}
       <line x1={58} y1={Y} x2={560} y2={Y} stroke={C.line} strokeWidth={6} strokeLinecap="round" />
       <line x1={58} y1={Y} x2={58 + clamp(t / 5, 0, 1) * 502} y2={Y} stroke={C.apple} strokeWidth={6} strokeLinecap="round" opacity={0.35} />
       <rect x={6} y={Y - 16} width={56} height={32} rx={6} fill={step === 0 ? C.apple : C.raised} stroke={C.apple} strokeWidth={1.5} />
-      <text x={34} y={Y + 4} textAnchor="middle" fontSize={13} fontWeight={700} fill={step === 0 ? C.surface : C.ink}>embed</text>
+      <text x={34} y={Y + 4} textAnchor="middle" fontSize={13 * k} fontWeight={700} fill={step === 0 ? C.surface : C.ink}>embed</text>
       {xs.map((_, k) => branch(k))}
-      <text x={538} y={Y - 14} textAnchor="middle" fontSize={13} fill={step === 5 ? C.ink : C.muted} fontWeight={700}>… ×N</text>
-      <text x={584} y={Y + 4} textAnchor="middle" fontSize={16} fill={C.muted}>→</text>
-      <text x={300} y={Y + 34} textAnchor="middle" fontSize={12} fill={C.muted}>residual stream (one token&apos;s vector) · N = RMSNorm</text>
+      <text x={538} y={Y - 14} textAnchor="middle" fontSize={13 * k} fill={step === 5 ? C.ink : C.muted} fontWeight={700}>… ×N</text>
+      <text x={584} y={Y + 4} textAnchor="middle" fontSize={16 * k} fill={C.muted}>→</text>
+      <text x={300} y={Y + 34} textAnchor="middle" fontSize={12 * k} fill={C.muted}>residual stream (one token&apos;s vector) · N = RMSNorm</text>
     </svg>
+    </div>
+  );
+}
+
+/**
+ * Phone version of the diagram: laid out at real pixel width and zoomed to the
+ * block that is active (block 1 for steps 0-2, block 2 for steps 3-5). A strip
+ * above shows where that block sits in the whole stack.
+ */
+function NarrowDiagram({ t, step }) {
+  const [measureRef, W] = useElementWidth(340);
+  const b = step <= 2 ? 0 : 1; // which block is shown
+  const Y = 108, BY = 44, H = 150;
+  const inX = 62, outX = W - 34; // stream from the input chip to the exit
+  const span = outX - inX - 24;
+  const bw = span / 2; // width per sublayer branch
+  const xs = [inX + 18, inX + 18 + bw];
+  const branch = (kk) => {
+    const k = 2 * b + kk, s = SOURCES[k + 1];
+    const x0 = xs[kk], x1 = x0 + bw - 22;
+    const f = clamp(t - k, 0, 1);
+    const live = step === k + 1;
+    const lit = f > 0;
+    const up = Y - BY, across = x1 - x0, total = 2 * up + across;
+    const Ld = f * total;
+    const dot = Ld < up ? [x0, Y - Ld] : Ld < up + across ? [x0 + (Ld - up), BY] : [x1, BY + (Ld - up - across)];
+    const boxX = x0 + 10, boxW = x1 - x0 - 20;
+    return (
+      <g key={kk}>
+        <path d={`M${x0},${Y} L${x0},${BY} L${x1},${BY} L${x1},${Y}`} fill="none" stroke={lit ? s.color : C.line} strokeWidth={lit ? 2 : 1.5} />
+        <circle cx={x0} cy={(Y + BY) / 2 + 8} r={10} fill={C.surface} stroke={C.muted} strokeWidth={1.2} />
+        <text x={x0} y={(Y + BY) / 2 + 12} textAnchor="middle" fontSize={11} fill={C.muted}>N</text>
+        <rect x={boxX} y={BY - 17} width={boxW} height={34} rx={7} fill={live ? s.color : C.raised} stroke={s.color} strokeWidth={1.5} />
+        <text x={boxX + boxW / 2} y={BY + 5} textAnchor="middle" fontSize={14} fontWeight={700} fill={live ? C.surface : C.ink}>{s.kind === "attn" ? (boxW > 76 ? "Attention" : "Attn") : "MLP"}</text>
+        <circle cx={x1} cy={Y} r={11} fill={lit ? s.color : C.surface} stroke={s.color} strokeWidth={1.5} />
+        <text x={x1} y={Y + 5} textAnchor="middle" fontSize={15} fontWeight={700} fill={lit ? C.surface : s.color}>+</text>
+        {live && f > 0 && f < 1 && <circle cx={dot[0]} cy={dot[1]} r={5.5} fill={C.amber} stroke={C.surface} strokeWidth={2} />}
+      </g>
+    );
+  };
+  const prog = clamp((t - 2 * b) / 2, 0, 1);
+  const inLabel = b === 0 ? "embed" : "block 1";
+  const inLit = b === 0 ? step === 0 : false;
+  const stages = [{ label: "embed", s: [0] }, { label: "block 1", s: [1, 2] }, { label: "block 2", s: [3, 4] }, { label: "… ×N", s: [5] }];
+  return (
+    <div ref={measureRef} style={{ width: "100%", minWidth: 0 }}>
+      <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
+        {stages.map((g) => {
+          const on = g.s.includes(step), done = Math.max(...g.s) < step;
+          return (
+            <div key={g.label} style={{ flex: 1, textAlign: "center", fontFamily: "var(--font-mono)", fontSize: 12, padding: "4px 0", borderRadius: 6,
+              background: on ? C.ink : done ? C.line2 : "transparent", color: on ? C.surface : done ? C.ink2 : C.muted,
+              border: `1px solid ${on ? C.ink : C.line}`, fontWeight: on ? 700 : 400 }}>{g.label}</div>
+          );
+        })}
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block" }}>
+        <rect x={inX + 4} y={8} width={outX - inX - 8} height={Y - 8 + 18} rx={10} fill="none" stroke={C.line} strokeDasharray="4 4" />
+        <text x={inX + 12} y={24} fontSize={12} fill={C.muted}>block {b + 1}</text>
+        <line x1={inX} y1={Y} x2={outX} y2={Y} stroke={C.line} strokeWidth={6} strokeLinecap="round" />
+        <line x1={inX} y1={Y} x2={inX + prog * (outX - inX)} y2={Y} stroke={C.apple} strokeWidth={6} strokeLinecap="round" opacity={0.35} />
+        <rect x={2} y={Y - 17} width={inX - 4} height={34} rx={7} fill={inLit ? C.apple : C.raised} stroke={b === 0 ? C.apple : C.line} strokeWidth={1.5} />
+        <text x={inX / 2} y={Y + 4.5} textAnchor="middle" fontSize={12.5} fontWeight={700} fill={inLit ? C.surface : C.ink}>{inLabel}</text>
+        {[0, 1].map(branch)}
+        <text x={W - 16} y={Y + 5} textAnchor="middle" fontSize={step === 5 ? 14 : 18} fontWeight={700} fill={step === 5 ? C.ink : C.muted}>{b === 0 ? "→" : "×N"}</text>
+        <text x={W / 2} y={H - 4} textAnchor="middle" fontSize={12} fill={C.muted}>residual stream · N = RMSNorm</text>
+      </svg>
+    </div>
   );
 }
 
@@ -190,6 +261,7 @@ function ParamSplit() {
 
 function Walkthrough() {
   const reduced = useReducedMotion();
+  const narrow = useNarrow();
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
   const t = useTween(step, 3.2);
@@ -205,7 +277,7 @@ function Walkthrough() {
   const cur = STEPS[step];
   return (
     <div className="stack" style={{ gap: 14 }}>
-      <Diagram t={t} step={step} />
+      {narrow ? <NarrowDiagram t={t} step={step} /> : <Diagram t={t} step={step} />}
       <div className="callout" style={{ "--callout": cur.color || C.ink2, minHeight: 74 }}>
         <div className="label" style={{ marginBottom: 2 }}>step {step + 1} of {STEPS.length} · {cur.short}</div>
         {cur.why}
@@ -246,7 +318,8 @@ const READS = [
 function Depth() {
   const [layer, setLayer] = useState(4);
   const { ref: tipEl, on: tipOn, node: tipNode } = useTip();
-  const W = 460, H = 210, L = 34, R = 12, T = 12, B = 30;
+  const [measureRef, W] = useElementWidth(460);
+  const H = W < 400 ? 200 : 210, L = 34, R = 12, T = 12, B = 30;
   const x = (l) => L + ((l - 1) / (NL - 1)) * (W - L - R);
   const y = (v) => T + (1 - v) * (H - T - B);
   const pts = DEPTH_SERIES.map((s) => ({ ...s, d: Array.from({ length: NL }, (_, i) => `${i ? "L" : "M"}${x(i + 1).toFixed(1)},${y(s.f(i + 1)).toFixed(1)}`).join(" ") }));
@@ -264,6 +337,7 @@ function Depth() {
         <div className="label">reading Apple&rsquo;s vector after layer {layer}</div>
         {read.text}
       </div>
+      <div ref={measureRef} style={{ width: "100%", minWidth: 0 }}>
       <div ref={tipEl} style={{ position: "relative" }}>
         <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block" }}>
           {[0, 0.5, 1].map((v) => (
@@ -287,6 +361,7 @@ function Depth() {
           ))}
         </svg>
         {tipNode}
+      </div>
       </div>
       <Legend items={DEPTH_SERIES.map((s) => ({ label: s.label, color: s.color }))} />
       <Caption>How well a simple probe can read each kind of information from the stream, by layer. Illustrative shapes based on probing studies; real curves vary by model.</Caption>
@@ -354,11 +429,12 @@ function Moe() {
 }
 
 export function Visual() {
+  const narrow = useNarrow();
   const [tab, setTab] = useState("block");
   return (
     <div className="stack" style={{ gap: 16 }}>
       <Segmented ariaLabel="View" value={tab} onChange={setTab}
-        options={[{ value: "block", label: "Inside a block" }, { value: "depth", label: "Through the layers" }, { value: "moe", label: "Mixture of experts" }]} />
+        options={[{ value: "block", label: "Inside a block" }, { value: "depth", label: narrow ? "Layers" : "Through the layers" }, { value: "moe", label: narrow ? "Experts" : "Mixture of experts" }]} />
       {tab === "block" && <Walkthrough />}
       {tab === "depth" && <Depth />}
       {tab === "moe" && <Moe />}

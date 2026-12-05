@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { C } from "../../theme.js";
 import { Term, Segmented, Caption, Label, Legend, useTip, Button } from "../../ui/index.js";
 import { softmax, clamp } from "../../lib/math.js";
-import { useAnimationFrame, useReducedMotion } from "../../lib/hooks.js";
+import { useAnimationFrame, useReducedMotion, useElementWidth, useNarrow, useCoarsePointer } from "../../lib/hooks.js";
 
 export const meta = {
   title: "Attention: how context gets in",
@@ -117,53 +117,66 @@ export function Body() {
 
 // ---------------------------------------------------------------------------
 
-function Heatmap({ toks, res, focus, setFocus, hoverCell, setHoverCell }) {
+function Heatmap({ toks, res, focus, setFocus, hoverCell, setHoverCell, narrow }) {
   const { ref: tipEl, on: tipOn, node: tipNode } = useTip();
+  const [measureRef, avail] = useElementWidth(420);
   const n = toks.length;
-  const cell = 38, L = 64, T = 62;
-  const W = L + n * cell + 4, H = T + n * cell + 4;
+  // Laid out at real pixel width: labels stay 12px, cells as big as fit.
+  const L = narrow ? 52 : 64, PADR = narrow ? 20 : 34, T = narrow ? 70 : 62;
+  const cw = clamp((Math.min(avail, 440) - L - PADR) / n, 24, 44);
+  const ch = narrow ? Math.max(cw, 38) : cw;
+  const W = L + n * cw + PADR, H = T + n * ch + 4;
+  const rot = narrow ? -55 : -40;
+  const showNum = (i) => !narrow || i === focus;
   return (
-    <div ref={tipEl} style={{ position: "relative" }} onPointerLeave={() => setHoverCell(null)}>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", maxWidth: 420, margin: "0 auto" }}>
-        <text x={L + (n * cell) / 2} y={11} textAnchor="middle" fontSize={10} fill={C.muted}>keys: looked at →</text>
-        {toks.map((x, j) => (
-          <text key={j} x={L + j * cell + cell / 2} y={T - 8} fontSize={11} fill={x.apple ? C.apple : C.ink2} fontWeight={x.apple ? 700 : 400}
-            transform={`rotate(-40 ${L + j * cell + cell / 2} ${T - 8})`}>{x.t}</text>
-        ))}
-        {res.w.map((row, i) => {
-          const isFocus = i === focus;
-          return (
-            <g key={i}>
-              <text x={L - 8} y={T + i * cell + cell / 2 + 4} textAnchor="end" fontSize={11.5} style={{ cursor: "pointer" }}
-                fill={toks[i].apple ? C.apple : isFocus ? C.ink : C.ink2} fontWeight={isFocus || toks[i].apple ? 700 : 400}
-                onPointerEnter={() => setFocus(i)} onClick={() => setFocus(i)}>{toks[i].t}</text>
-              {row.map((w, j) => {
-                const masked = j > i;
-                const cx = L + j * cell, cy = T + i * cell;
-                const hov = hoverCell && hoverCell[0] === i && hoverCell[1] === j;
-                const tipContent = masked
-                  ? <>{toks[i].t} → {toks[j].t}: masked (future token)</>
-                  : <>{toks[i].t} → {toks[j].t} · q·k {res.raw[i][j].toFixed(2)} ÷ √{DK} = {res.scaled[i][j].toFixed(2)} · softmax <b>{(w * 100).toFixed(0)}%</b></>;
-                return (
-                  <g key={j} {...tipOn(tipContent)} onPointerEnter={(e) => { tipOn(tipContent).onPointerEnter(e); setHoverCell([i, j]); setFocus(i); }}
-                    style={{ cursor: "pointer" }}>
-                    <rect x={cx + 1} y={cy + 1} width={cell - 2} height={cell - 2} rx={4}
-                      fill={masked ? C.surface2 : C.violet} fillOpacity={masked ? 1 : 0.06 + 0.94 * Math.sqrt(w)}
-                      stroke={hov ? C.amber : "none"} strokeWidth={2} />
-                    {masked
-                      ? <text x={cx + cell / 2} y={cy + cell / 2 + 4} textAnchor="middle" fontSize={11} fill={C.line}>×</text>
-                      : w >= 0.08 && <text x={cx + cell / 2} y={cy + cell / 2 + 4} textAnchor="middle" fontSize={10.5}
-                          fill={w > 0.3 ? C.surface : C.ink} fontWeight={600}>{Math.round(w * 100)}</text>}
-                  </g>
-                );
-              })}
-              {isFocus && <rect x={L - 1} y={T + i * cell} width={(i + 1) * cell + 2} height={cell} rx={6} fill="none"
-                stroke={toks[i].apple ? C.apple : C.ink2} strokeWidth={2} pointerEvents="none" />}
-            </g>
-          );
-        })}
-      </svg>
-      {tipNode}
+    <div ref={measureRef} style={{ width: "100%", minWidth: 0 }}>
+      <div ref={tipEl} style={{ position: "relative", maxWidth: W, margin: "0 auto" }} onPointerLeave={() => setHoverCell(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block" }}>
+          <text x={L + (n * cw) / 2} y={12} textAnchor="middle" fontSize={12} fill={C.muted}>keys: looked at →</text>
+          {toks.map((x, j) => (
+            <text key={j} x={L + j * cw + cw / 2 - 2} y={T - 7} fontSize={12} fill={x.apple ? C.apple : C.ink2} fontWeight={x.apple ? 700 : 400}
+              transform={`rotate(${rot} ${L + j * cw + cw / 2 - 2} ${T - 7})`}>{x.t}</text>
+          ))}
+          {res.w.map((row, i) => {
+            const isFocus = i === focus;
+            return (
+              <g key={i}>
+                <text x={L - 7} y={T + i * ch + ch / 2 + 4} textAnchor="end" fontSize={12}
+                  fill={toks[i].apple ? C.apple : isFocus ? C.ink : C.ink2} fontWeight={isFocus || toks[i].apple ? 700 : 400}>{toks[i].t}</text>
+                {/* the whole label column is a tap target for the row */}
+                <rect x={0} y={T + i * ch} width={L} height={ch} fill="transparent" style={{ cursor: "pointer" }}
+                  onPointerEnter={(e) => { if (e.pointerType !== "touch") setFocus(i); }} onClick={() => setFocus(i)} />
+                {row.map((w, j) => {
+                  const masked = j > i;
+                  const cx = L + j * cw, cy = T + i * ch;
+                  const hov = hoverCell && hoverCell[0] === i && hoverCell[1] === j;
+                  const tipContent = masked
+                    ? <>{toks[i].t} → {toks[j].t}: masked (future token)</>
+                    : <>{toks[i].t} → {toks[j].t} · q·k {res.raw[i][j].toFixed(2)} ÷ √{DK} = {res.scaled[i][j].toFixed(2)} · softmax <b>{(w * 100).toFixed(0)}%</b></>;
+                  const tip = tipOn(tipContent);
+                  return (
+                    <g key={j} {...tip}
+                      onPointerEnter={(e) => { tip.onPointerEnter(e); setHoverCell([i, j]); if (e.pointerType !== "touch") setFocus(i); }}
+                      onClick={() => { setHoverCell([i, j]); setFocus(i); }}
+                      style={{ cursor: "pointer" }}>
+                      <rect x={cx + 1} y={cy + 1} width={cw - 2} height={ch - 2} rx={4}
+                        fill={masked ? C.surface2 : C.violet} fillOpacity={masked ? 1 : 0.06 + 0.94 * Math.sqrt(w)}
+                        stroke={hov ? C.amber : "none"} strokeWidth={2} />
+                      {masked
+                        ? <text x={cx + cw / 2} y={cy + ch / 2 + 4} textAnchor="middle" fontSize={12} fill={C.line}>×</text>
+                        : showNum(i) && w >= 0.08 && <text x={cx + cw / 2} y={cy + ch / 2 + 4} textAnchor="middle" fontSize={narrow ? 12 : 11}
+                            fill={w > 0.3 ? C.surface : C.ink} fontWeight={600}>{Math.round(w * 100)}</text>}
+                    </g>
+                  );
+                })}
+                {isFocus && <rect x={L - 1} y={T + i * ch} width={(i + 1) * cw + 2} height={ch} rx={6} fill="none"
+                  stroke={toks[i].apple ? C.apple : C.ink2} strokeWidth={2} pointerEvents="none" />}
+              </g>
+            );
+          })}
+        </svg>
+        {tipNode}
+      </div>
     </div>
   );
 }
@@ -246,53 +259,77 @@ function Blend({ toks, row, i, reduced }) {
 
 export function Visual() {
   const reduced = useReducedMotion();
+  const narrow = useNarrow();
+  const coarse = useCoarsePointer();
   const [sent, setSent] = useState("tech");
   const [head, setHead] = useState("topic");
   const [focus, setFocus] = useState(APPLE);
   const [hoverCell, setHoverCell] = useState(null);
   const [replay, setReplay] = useState(0);
+  const [lower, setLower] = useState("row");
   const S = SENTENCES[sent];
   const res = useMemo(() => computeHead(S.toks, head), [S, head]);
   const row = res.w[focus];
   const ftok = S.toks[focus];
   const top = row.map((w, j) => [w, j]).filter(([, j]) => j <= focus).sort((a, b) => b[0] - a[0])[0];
+  const SHORT = { tech: "“…an Apple chip…”", fruit: "“…ripe juicy apple…”" };
+  const HSHORT = { topic: "topic", prev: "prev. token", sink: "sink" };
+
+  const rowPanel = (
+    <div className="stack" style={{ gap: 8 }}>
+      {!narrow && <Label>
+        <span style={{ color: ftok.apple ? C.apple : C.ink, fontWeight: 700 }}>{ftok.t}</span>&rsquo;s row = where its meaning comes from
+      </Label>}
+      <RowBars toks={S.toks} row={row} scores={res.scaled[focus]} i={focus} />
+      <div className="caption" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        <span>biggest share: <b style={{ color: C.ink }}>{S.toks[top[1]].t}</b> ({Math.round(top[0] * 100)}%)</span>
+        {focus !== APPLE && <Button variant="secondary" small onClick={() => setFocus(APPLE)}>back to apple</Button>}
+      </div>
+    </div>
+  );
+  const blendPanel = (
+    <div className="stack" style={{ gap: 8 }}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <Label>blending the values</Label>
+        <Button variant="secondary" small onClick={() => setReplay((r) => r + 1)}>↻ replay</Button>
+      </div>
+      <Blend key={`${sent}-${head}-${focus}-${replay}`} toks={S.toks} row={row} i={focus} reduced={reduced} />
+      <Legend items={VDIMS.map((d) => ({ label: d.label, color: d.color }))} />
+    </div>
+  );
 
   return (
-    <div className="stack" style={{ gap: 16 }}>
+    <div className="stack" style={{ gap: narrow ? 12 : 16 }}>
       <div className="stack" style={{ gap: 8 }}>
         <Segmented ariaLabel="Sentence" value={sent} onChange={(v) => { setSent(v); setFocus(APPLE); }}
-          options={Object.entries(SENTENCES).map(([k, s]) => ({ value: k, label: `“${s.label}”` }))} />
+          options={Object.entries(SENTENCES).map(([k, s]) => ({ value: k, label: narrow ? SHORT[k] : `“${s.label}”` }))} />
         <div className="row" style={{ gap: 8 }}>
           <Label>head</Label>
           <Segmented ariaLabel="Attention head" value={head} onChange={setHead}
-            options={Object.entries(HEADS).map(([k, h]) => ({ value: k, label: h.label }))} />
+            options={Object.entries(HEADS).map(([k, h]) => ({ value: k, label: narrow ? HSHORT[k] : h.label }))} />
         </div>
         <div className="caption" style={{ color: C.ink2, minHeight: 34 }}>{HEADS[head].about}</div>
       </div>
 
-      <Heatmap toks={S.toks} res={res} focus={focus} setFocus={setFocus} hoverCell={hoverCell} setHoverCell={setHoverCell} />
-      <Caption center>rows = the token doing the looking (its query) · cells = weight % · × = masked future · hover any row or cell</Caption>
+      <Heatmap toks={S.toks} res={res} focus={focus} setFocus={setFocus} hoverCell={hoverCell} setHoverCell={setHoverCell} narrow={narrow} />
+      <Caption center>
+        {narrow
+          ? <>rows = the token doing the looking · × = masked future · tap a row or cell</>
+          : <>rows = the token doing the looking (its query) · cells = weight % · × = masked future · {coarse ? "tap" : "hover"} any row or cell</>}
+      </Caption>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 18 }}>
-        <div className="stack" style={{ gap: 8 }}>
-          <Label>
-            <span style={{ color: ftok.apple ? C.apple : C.ink, fontWeight: 700 }}>{ftok.t}</span>&rsquo;s row = where its meaning comes from
-          </Label>
-          <RowBars toks={S.toks} row={row} scores={res.scaled[focus]} i={focus} />
-          <div className="caption">
-            biggest share: <b style={{ color: C.ink }}>{S.toks[top[1]].t}</b> ({Math.round(top[0] * 100)}%)
-            {focus !== APPLE && <> · <button className="btn secondary small" style={{ padding: "1px 8px", fontSize: 11 }} onClick={() => setFocus(APPLE)}>back to apple</button></>}
-          </div>
+      {narrow ? (
+        <div className="stack" style={{ gap: 10 }}>
+          <Segmented ariaLabel="Readout" value={lower} onChange={setLower}
+            options={[{ value: "row", label: `${ftok.t}’s weights` }, { value: "blend", label: "blend the values" }]} />
+          {lower === "row" ? rowPanel : blendPanel}
         </div>
-        <div className="stack" style={{ gap: 8 }}>
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <Label>blending the values</Label>
-            <Button variant="secondary" small onClick={() => setReplay((r) => r + 1)}>↻ replay</Button>
-          </div>
-          <Blend key={`${sent}-${head}-${focus}-${replay}`} toks={S.toks} row={row} i={focus} reduced={reduced} />
-          <Legend items={VDIMS.map((d) => ({ label: d.label, color: d.color }))} />
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 18 }}>
+          {rowPanel}
+          {blendPanel}
         </div>
-      </div>
+      )}
       <Caption>
         Toy numbers: hand-set 4-number queries and keys per head, 3-number values. The weights are
         computed (q·k/√4, mask, softmax), not drawn by hand.
