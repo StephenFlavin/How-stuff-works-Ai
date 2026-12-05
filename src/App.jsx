@@ -164,6 +164,20 @@ export default function App() {
           </nav>
           <div className="kbd-hint">← → keys to move between steps</div>
         </main>
+
+        {/* phones: thumb-reachable step navigation */}
+        <nav className="bottombar" aria-label="Step navigation (compact)">
+          <a className={`bb-btn ${prev ? "" : "is-disabled"}`} href={prev ? href(prev) : undefined} aria-label={prev ? `Previous: ${prev.mod.meta.title}` : "No previous step"}>‹</a>
+          <button className="bb-mid" onClick={() => setDrawer(true)} aria-label="Open contents">
+            <span className="bb-dots" aria-hidden="true">
+              {STEPS.map((s) => (
+                <i key={s.id} className={s.id === step.id ? "on" : s.chapter.id === step.chapter.id ? "ch" : ""} />
+              ))}
+            </span>
+            <span className="bb-next">{next ? <>Next: {next.mod.meta.title}</> : "The end · contents"}</span>
+          </button>
+          <a className={`bb-btn primary ${next ? "" : "is-disabled"}`} href={next ? href(next) : undefined} aria-label={next ? `Next: ${next.mod.meta.title}` : "No next step"}>›</a>
+        </nav>
       </div>
     </div>
   );
