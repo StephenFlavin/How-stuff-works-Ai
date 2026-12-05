@@ -18,6 +18,8 @@ export const GLOSSARY = {
   "residual stream": "The running vector for each token that flows through the whole network. Each layer reads it and adds its result back.",
   "MLP": "Multi-layer perceptron — a feed-forward network applied to each token on its own. Holds much of the model's stored knowledge.",
   "RoPE": "Rotary position embedding — encodes position by rotating query and key vectors by angles that grow with position.",
+  "pre-norm": "Normalising a sublayer's input before attention/MLP rather than after — standard in deep transformers for stable training.",
+  "attention sink": "A token (often the first) that many heads dump spare attention onto when nothing else is relevant.",
   "RMSNorm": "A lightweight normalisation step that keeps each layer's input at a stable scale.",
   "mixture of experts": "A layer with many MLPs ('experts') where a router sends each token to only a few — more knowledge for the same compute per token.",
   // generation

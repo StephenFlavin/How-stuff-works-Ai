@@ -26,7 +26,7 @@ export function useAnimationFrame(cb, active = true) {
     let id, last = performance.now();
     const start = last;
     const loop = (now) => {
-      cbRef.current((now - last) / 1000, (now - start) / 1000);
+      cbRef.current(Math.max(0, now - last) / 1000, Math.max(0, now - start) / 1000);
       last = now;
       id = requestAnimationFrame(loop);
     };
