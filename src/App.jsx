@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Component, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CHAPTERS, STEPS } from "./content.js";
 
 // ---------------------------------------------------------------------------
@@ -49,6 +49,27 @@ class VisualBoundary extends Component {
     if (this.state.error) return <div className="caption">This visual hit an error: {String(this.state.error.message || this.state.error)}</div>;
     return this.props.children;
   }
+}
+
+// A sticky visual taller than the window would hide its lower part until the
+// text ends. Pin it so its BOTTOM aligns with the window bottom instead
+// (negative top), so every part of it is reachable while scrolling.
+function useSmartSticky(key) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const top = Math.min(24, window.innerHeight - el.offsetHeight - 24);
+      el.style.top = `${top}px`;
+    };
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    window.addEventListener("resize", update);
+    update();
+    return () => { ro.disconnect(); window.removeEventListener("resize", update); };
+  }, [key]); // the visual remounts on every step
+  return ref;
 }
 
 function isTypingTarget(el) {
@@ -110,6 +131,7 @@ export default function App() {
   }, [go, step.index]);
 
   const stepInChapter = step.chapter.steps.findIndex((s) => s.id === step.id);
+  const visualRef = useSmartSticky(step.id);
 
   return (
     <div className="shell">
@@ -153,7 +175,7 @@ export default function App() {
 
           <div className={`step-grid ${meta.layout === "wide" ? "is-wide" : ""}`}>
             <div className="step-body"><Body /></div>
-            <section className="visual" aria-label="Interactive visual">
+            <section className="visual" ref={visualRef} aria-label="Interactive visual">
               <VisualBoundary><Visual /></VisualBoundary>
             </section>
           </div>

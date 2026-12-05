@@ -324,3 +324,27 @@ svg .serif { font-family: var(--font-serif); }
   .step-lede { font-size: 15.5px; margin-top: 6px; }
   .main { padding-top: 16px; }
 }
+
+/* Tablet landscape / small laptops: slimmer sidebar so both columns breathe. */
+@media (min-width: 821px) and (max-width: 1180px) {
+  :root { --sidebar-w: 236px; }
+  .sidebar { padding: 18px 12px 20px; }
+  .toc-step a { font-size: 13.5px; }
+  .main { padding: 28px 26px 36px; }
+  .step-grid { grid-template-columns: minmax(250px, 4fr) minmax(0, 7fr); gap: 22px; }
+  .step-title { font-size: 34px; }
+}
+
+/* Phones held sideways (short screens): every pixel of height goes to the visual. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .topbar { position: static; padding: 6px 12px; }
+  .step-lede { display: none; }
+  .step-title { font-size: 24px; }
+  .main { padding-top: 10px; padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .bottombar { padding: 5px 10px calc(5px + env(safe-area-inset-bottom)); }
+  .bb-btn { flex-basis: 40px; height: 40px; font-size: 22px; }
+  .bb-mid { flex-direction: row; align-items: center; gap: 10px; }
+  .bb-dots { flex: 1; }
+  .bb-next { flex: 0 1 auto; max-width: 45%; }
+  .bottombar { left: env(safe-area-inset-left); right: env(safe-area-inset-right); }
+}
