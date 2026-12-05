@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { C } from "../../theme.js";
 import { Term, Label } from "../../ui/index.js";
 import { rng } from "../../lib/math.js";
+import { useNarrow } from "../../lib/hooks.js";
 import { PrefLab } from "./al-dpo.jsx";
 
 export const meta = {
@@ -121,8 +122,48 @@ function StripLegend({ masked }) {
 function Fact({ k, v }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <div className="label" style={{ fontSize: 10 }}>{k}</div>
+      <div className="label">{k}</div>
       <div style={{ fontSize: 13.5, lineHeight: 1.35, color: C.ink }}>{v}</div>
+    </div>
+  );
+}
+
+function StageDot({ i, on, done }) {
+  return (
+    <span style={{
+      width: 18, height: 18, borderRadius: 9, flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center",
+      background: on || done ? C.apple : C.line, color: C.onAccent, fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 700,
+    }}>{done ? "✓" : i + 1}</span>
+  );
+}
+
+// Phones: a compact four-across stepper (dot over a short title), with the
+// selected stage's subtitle spelled out underneath, so all four stay visible.
+const SHORT = ["Pretrain", "SFT", "Prefer\u00adences", "RL"];
+function NarrowRail({ stage, setStage }) {
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 4 }} role="group" aria-label="Training stage">
+        {STAGES.map((st, i) => {
+          const on = i === stage, done = i < stage;
+          return (
+            <button key={st.title} type="button" onClick={() => setStage(i)} aria-pressed={on} aria-label={`${i + 1}: ${st.title}`}
+              style={{
+                cursor: "pointer", padding: "6px 2px 7px", borderRadius: 8, minHeight: 52, minWidth: 0,
+                display: "flex", flexDirection: "column", alignItems: "center", gap: 4,
+                background: on ? C.raised : "transparent", color: C.ink,
+                borderStyle: "solid", borderWidth: "4px 1px 1px",
+                borderColor: `${on || done ? C.apple : C.line} ${on ? C.apple : C.line} ${on ? C.apple : C.line}`,
+              }}>
+              <StageDot i={i} on={on} done={done} />
+              <span style={{ fontFamily: "var(--font-serif)", fontWeight: 700, fontSize: 13, lineHeight: 1.15, textAlign: "center", hyphens: "manual", maxWidth: "100%" }}>{SHORT[i]}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="caption" style={{ textAlign: "center" }}>
+        <b style={{ color: C.ink }}>{STAGES[stage].title}</b> · {STAGES[stage].sub}
+      </div>
     </div>
   );
 }
@@ -131,9 +172,11 @@ export function Visual() {
   const [stage, setStage] = useState(0);
   const s = STAGES[stage];
   const w = WEIGHTS[stage];
+  const narrow = useNarrow();
   return (
     <div className="stack" style={{ gap: 14 }}>
       {/* rail */}
+      {narrow ? <NarrowRail stage={stage} setStage={setStage} /> : (
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 6 }} role="group" aria-label="Training stage">
         {STAGES.map((st, i) => {
           const on = i === stage, done = i < stage;
@@ -146,24 +189,33 @@ export function Visual() {
                 borderColor: `${on || done ? C.apple : C.line} ${on ? C.apple : C.line} ${on ? C.apple : C.line}`,
               }}>
               <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{
-                  width: 18, height: 18, borderRadius: 9, flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center",
-                  background: on || done ? C.apple : C.line, color: C.onAccent, fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 700,
-                }}>{done ? "✓" : i + 1}</span>
+                <StageDot i={i} on={on} done={done} />
                 <span style={{ fontFamily: "var(--font-serif)", fontWeight: 700, fontSize: 14 }}>{st.title}</span>
               </span>
-              <span style={{ display: "block", fontFamily: "var(--font-mono)", fontSize: 10.5, color: C.muted, marginTop: 3 }}>{st.sub}</span>
+              <span style={{ display: "block", fontFamily: "var(--font-mono)", fontSize: 11, color: C.muted, marginTop: 3 }}>{st.sub}</span>
             </button>
           );
         })}
       </div>
+      )}
 
       {/* what this stage trains on */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, background: C.surface2, borderRadius: 8, padding: "10px 12px" }}>
-        <Fact k="data" v={s.data} />
-        <Fact k="scale" v={s.scale} />
-        <Fact k="objective" v={s.loss} />
-      </div>
+      {narrow ? (
+        <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "6px 12px", alignItems: "baseline", background: C.surface2, borderRadius: 8, padding: "9px 12px" }}>
+          {[["data", s.data], ["scale", s.scale], ["objective", s.loss]].map(([k, v]) => (
+            <Fragment key={k}>
+              <span className="label">{k}</span>
+              <span style={{ fontSize: 14, lineHeight: 1.35, color: C.ink }}>{v}</span>
+            </Fragment>
+          ))}
+        </div>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, background: C.surface2, borderRadius: 8, padding: "10px 12px" }}>
+          <Fact k="data" v={s.data} />
+          <Fact k="scale" v={s.scale} />
+          <Fact k="objective" v={s.loss} />
+        </div>
+      )}
 
       <div className="row" style={{ gap: "4px 12px", alignItems: "center" }}>
         <svg viewBox={`0 0 ${W_N * 8} 14`} style={{ width: 290, maxWidth: "100%", flex: "none" }} aria-hidden="true">
@@ -172,7 +224,7 @@ export function Visual() {
           ))}
         </svg>
         <span className="caption">
-          sample weights θ<sub>{stage}</sub>: same architecture, {stage === 0 ? "values learned from scratch" : "values nudged again"}
+          sample weights θ<sub style={{ fontSize: 11 }}>{stage}</sub>: same architecture, {stage === 0 ? "values learned from scratch" : "values nudged again"}
         </span>
       </div>
 

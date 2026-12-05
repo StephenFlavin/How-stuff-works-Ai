@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Term, Segmented } from "../../ui/index.js";
 import { GrpoLab } from "./al-grpo.jsx";
 import { RlhfLab } from "./al-rlhf.jsx";
+import { useNarrow } from "../../lib/hooks.js";
 
 export const meta = {
   title: "Learning from rewards",
@@ -45,10 +46,13 @@ export function Body() {
 
 export function Visual() {
   const [tab, setTab] = useState("grpo");
+  const narrow = useNarrow();
   return (
-    <div className="stack" style={{ gap: 14 }}>
+    <div className="stack" style={{ gap: narrow ? 10 : 14 }}>
       <Segmented ariaLabel="Kind of reward" value={tab} onChange={setTab}
-        options={[{ value: "grpo", label: "✓ Verifiable rewards (GRPO)" }, { value: "rlhf", label: "Reward model + KL (RLHF)" }]} />
+        options={narrow
+          ? [{ value: "grpo", label: "✓ Checker · GRPO" }, { value: "rlhf", label: "Reward model" }]
+          : [{ value: "grpo", label: "✓ Verifiable rewards (GRPO)" }, { value: "rlhf", label: "Reward model + KL (RLHF)" }]} />
       {tab === "grpo" ? <GrpoLab /> : <RlhfLab />}
     </div>
   );

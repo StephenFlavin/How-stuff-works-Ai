@@ -86,7 +86,9 @@ export function useTip() {
     if (!el) return;
     const r = el.getBoundingClientRect();
     // keep the tip inside the container horizontally
-    const x = Math.max(70, Math.min(r.width - 70, e.clientX - r.left));
+    // the tip is centred on x and up to 260px wide: keep its whole box inside
+    const half = Math.min(130, r.width / 2);
+    const x = Math.max(half, Math.min(r.width - half, e.clientX - r.left));
     setState({ x, y: e.clientY - r.top, content, touch: e.pointerType === "touch" });
   };
   return {
