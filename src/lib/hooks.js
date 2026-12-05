@@ -73,3 +73,38 @@ export function useDragRotate(initial = 0.5, { autoRotate = false, speed = 0.12 
   };
   return [rot, handlers, dragging];
 }
+
+/**
+ * Measure an element's content width. Attach the returned callback ref to a
+ * block-level wrapper with width:100% and min-width:0 (NOT to something whose
+ * width comes from its own content, or it can never shrink). Lay SVGs out at
+ * this real pixel width on phones instead of scaling a desktop viewBox down,
+ * so text stays >= 11px.
+ *   const [measureRef, width] = useElementWidth(640);
+ *   <div ref={measureRef} style={{ width: "100%", minWidth: 0 }}> ... </div>
+ */
+export function useElementWidth(fallback = 640) {
+  const [el, setEl] = useState(null);
+  const [width, setWidth] = useState(fallback);
+  useEffect(() => {
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  return [setEl, width];
+}
+
+function useMedia(query) {
+  return useSyncExternalStore(
+    (cb) => { const mq = window.matchMedia(query); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
+
+/** true on phone-width screens (<= 560px). Use for mobile-specific layouts of a visual. */
+export const useNarrow = () => useMedia("(max-width: 560px)");
+
+/** true when the primary pointer is a finger: no hover, so anything hover-only needs a tap equivalent. */
+export const useCoarsePointer = () => useMedia("(pointer: coarse)");

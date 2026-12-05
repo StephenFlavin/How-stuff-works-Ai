@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { C } from "../theme.js";
 
 /** Primary / secondary button. <Button variant="secondary" small onClick=...> */
@@ -73,17 +73,29 @@ export function Legend({ items }) {
 export function useTip() {
   const [state, setState] = useState(null);
   const [el, setEl] = useState(null);
+  // Touch has no hover: a tap shows the tip and it stays until the next tap
+  // elsewhere or a few seconds pass (pointerleave fires right after a tap).
+  useEffect(() => {
+    if (!state?.touch) return;
+    const id = setTimeout(() => setState(null), 3500);
+    const away = (e) => { if (!el || !el.contains(e.target)) setState(null); };
+    document.addEventListener("pointerdown", away);
+    return () => { clearTimeout(id); document.removeEventListener("pointerdown", away); };
+  }, [state, el]);
   const place = (e, content) => {
     if (!el) return;
     const r = el.getBoundingClientRect();
-    setState({ x: e.clientX - r.left, y: e.clientY - r.top, content });
+    // keep the tip inside the container horizontally
+    const x = Math.max(70, Math.min(r.width - 70, e.clientX - r.left));
+    setState({ x, y: e.clientY - r.top, content, touch: e.pointerType === "touch" });
   };
   return {
     ref: setEl,
     on: (content) => ({
       onPointerEnter: (e) => place(e, content),
-      onPointerMove: (e) => place(e, content),
-      onPointerLeave: () => setState(null),
+      onPointerMove: (e) => { if (e.pointerType !== "touch") place(e, content); },
+      onPointerDown: (e) => { if (e.pointerType === "touch") place(e, content); },
+      onPointerLeave: (e) => { if (e.pointerType !== "touch") setState(null); },
     }),
     node: state ? <div className="chart-tip" style={{ left: state.x, top: state.y }}>{state.content}</div> : null,
   };

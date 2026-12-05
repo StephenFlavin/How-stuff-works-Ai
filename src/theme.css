@@ -270,3 +270,22 @@ svg .serif { font-family: var(--font-serif); }
   .step-grid { display: flex; flex-direction: column; }
   .step-grid .visual { order: -1; }
 }
+
+/* Layout guards: wide content inside a step must never push the page sideways. */
+.step-grid > *, .visual > * { min-width: 0; }
+.chart-tip { max-width: min(260px, 80vw); white-space: normal; }
+
+/* Fingers: generous hit areas everywhere (the visuals are the point on phones). */
+@media (pointer: coarse) {
+  .slider input[type="range"] { height: 34px; margin: 0; }
+  .seg button { min-height: 38px; padding: 8px 14px; }
+  .btn { min-height: 42px; }
+  .btn.small { min-height: 38px; padding: 6px 14px; }
+  .icon-btn { min-height: 38px; min-width: 38px; }
+  .term { padding: 2px 0; }
+}
+@media (max-width: 560px) {
+  .visual { padding: 12px; border-radius: 8px; margin: 0 -4px; }
+  .caption { font-size: 12px; }
+  .label { font-size: 11.5px; }
+}
