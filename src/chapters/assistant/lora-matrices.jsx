@@ -2,7 +2,7 @@
 // update T (full rank, decaying spectrum), and the best rank-r LoRA update
 // dW = B.A built from T's top-r singular directions. Everything is computed
 // here in JS from a fixed seed.
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { C } from "../../theme.js";
 import { rng, clamp } from "../../lib/math.js";
 import { useAnimationFrame, useReducedMotion, useElementWidth } from "../../lib/hooks.js";
@@ -90,9 +90,23 @@ const maxAbs = (M) => Math.max(...M.flat().map(Math.abs));
 const SCALE = { W: maxAbs(model.W) * 0.9, D: maxAbs(model.T) * 0.75, B: maxAbs(model.Bstar) * 0.8, A: Math.max(maxAbs(model.Astar), maxAbs(model.A0)) * 0.8 };
 const errs = Array.from({ length: RMAX }, (_, k) => relErr(model.T, matmul(model.Bstar, model.Astar, k + 1), model.tNorm));
 
+// true when the step is single-column (visual above the prose, see theme.css), i.e. phones,
+// phone landscape and tablets. There the visual can be ~700px wide, and the scaled-up
+// desktop board would put the rank slider ~800px below ΔW.
+const SINGLE_COL = "(max-width: 980px)";
+function useSingleColumn() {
+  return useSyncExternalStore(
+    (cb) => { const mq = window.matchMedia(SINGLE_COL); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
+    () => window.matchMedia(SINGLE_COL).matches,
+    () => false,
+  );
+}
+
 export function MatrixPanel() {
   const [attachSize, width] = useElementWidth(600);
   const narrow = width < 470;
+  const singleCol = useSingleColumn();
+  const stacked = narrow || singleCol; // phone composition: slider right under ΔW
   const reduced = useReducedMotion();
   const [rank, setRank] = useState(4);
   const [train, setTrain] = useState(1); // 0 = initialisation, 1 = trained
@@ -134,28 +148,44 @@ export function MatrixPanel() {
     <div className="row" style={{ alignItems: "flex-end", gap: narrow ? 10 : 16 }}>
       <div style={{ flex: "1 1 220px" }}>
         <Slider label="rank r" value={rank} min={1} max={RMAX} step={1} onChange={setRank} color={C.violet}
-          format={(v) => `${v}  ·  ${Math.round(err * 100)}% error left`} ticks={narrow ? undefined : ["1", "4", "8"]} />
+          format={(v) => `${v}  ·  ${Math.round(err * 100)}% error left`} ticks={stacked ? undefined : ["1", "4", "8"]} />
       </div>
       <Button variant="secondary" small onClick={startTraining} disabled={playing}>▶ Train from B = 0</Button>
     </div>
   );
   const legend = <Legend items={[{ label: narrow ? "frozen (grey)" : "frozen weight (grey)", color: C.muted }, { label: "positive", color: C.violet }, { label: "negative", color: C.amber }]} />;
 
-  if (narrow) {
+  if (stacked) {
+    // phones: one column. Wider single-column screens (tablet, phone landscape): the same
+    // composition at a larger scale, with the error bars and target/missing side by side.
+    // side by side: error bars get >= 340px (rank bars >= 38px wide to tap), the pair what's left
+    const S2 = Math.min(170, matrixCell(width) * N, (width - 28 - 340 - 32) / 2);
+    const pairW = 2 * S2 + 32, errW = width - pairW - 28; // +4: room for the heatmap outline
+    const sideBySide = !narrow && S2 >= 120;
+    const verb = narrow ? "tap" : "click or tap";
     return (
-      <div className="stack" style={{ gap: 12 }}>
+      <div className="stack" style={{ gap: 12, width: "100%", minWidth: 0 }}>
         <div ref={attachSize} style={{ width: "100%", minWidth: 0 }}><div style={{ position: "relative" }} ref={attachTip}>
           <div className="stack" style={{ gap: 12 }}>
             <NarrowTop w={width} rank={rank} B={B} A={A} D={D} train={train} err={err} tipOn={tipOn} />
             {controls}
-            <NarrowErrors w={width} rank={rank} setRank={setRank} tipOn={tipOn} />
-            <NarrowPair w={width} residual={residual} tipOn={tipOn} />
+            {sideBySide ? (
+              <div style={{ display: "flex", gap: 28, alignItems: "flex-start" }}>
+                <div style={{ flex: `0 1 ${errW}px`, minWidth: 0 }}><NarrowErrors w={errW} chartH={S2 - 24} rank={rank} setRank={setRank} tipOn={tipOn} /></div>
+                <div style={{ flex: `0 1 ${pairW}px`, minWidth: 0 }}><NarrowPair w={pairW} size={S2} residual={residual} tipOn={tipOn} /></div>
+              </div>
+            ) : (
+              <>
+                <NarrowErrors w={width} rank={rank} setRank={setRank} tipOn={tipOn} />
+                <NarrowPair w={width} residual={residual} tipOn={tipOn} />
+              </>
+            )}
           </div>
           {tipNode}
         </div></div>
         {legend}
         <Caption>
-          Each row of ΔW mixes just r patterns, so low ranks look striped. Bars: the best possible rank-r fit; tap one to pick that rank. Tap any cell for its value.
+          Each row of ΔW mixes just r patterns, so low ranks look striped. Bars: the best possible rank-r fit; {verb} one to pick that rank. {verb[0].toUpperCase() + verb.slice(1)} any cell for its value.
         </Caption>
       </div>
     );
@@ -246,14 +276,17 @@ export function MatrixPanel() {
 // scaling), split in three so the rank slider sits right under ΔW and the
 // error-by-rank bars double as big rank buttons.
 // ---------------------------------------------------------------------------
+/** Heatmap cell size for the stacked layouts: fills the width, capped at 7px on phones and 11px wider. */
+const matrixCell = (w) => Math.min(w < 470 ? 7 : 11, (w - 44) / (2 * N + RMAX));
+
 function NarrowTop({ w, rank, B, A, D, train, err, tipOn }) {
-  const c = Math.min(7, (w - 44) / (2 * N + RMAX)), S = N * c;
+  const c = matrixCell(w), S = N * c;
   const gap = 24, total = S + gap + RMAX * c + 8 + S;
   const xW = Math.max(0, (w - total) / 2), xB = xW + S + gap, xD = xB + RMAX * c + 8;
   const top = Math.max(62, 30 + RMAX * c); // the title sits left of A's tallest extent
   const H = top + S + 38;
   return (
-    <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} style={{ display: "block" }} role="img"
+    <svg width="100%" viewBox={`0 0 ${w} ${H}`} style={{ display: "block", maxWidth: w }} role="img"
       aria-label={`Frozen W plus LoRA update B times A at rank ${rank}; it captures ${Math.round((1 - err * err) * 100)}% of the target update's energy.`}>
       <text x={xW} y={18} fontSize={17} fill={C.ink} className="serif" fontWeight={700}>
         W<tspan fill={C.muted} fontWeight={400}> + </tspan><tspan fill={C.violet}>(α/r)·B·A</tspan>
@@ -284,13 +317,13 @@ function NarrowTop({ w, rank, B, A, D, train, err, tipOn }) {
   );
 }
 
-function NarrowErrors({ w, rank, setRank, tipOn }) {
-  const left = 36, ch = 64, top = 24, H = top + ch + 22;
-  const slot = (w - left) / RMAX, bw = Math.min(26, slot - 8);
+function NarrowErrors({ w, rank, setRank, tipOn, chartH }) {
+  const left = 36, ch = chartH ?? 64, top = 24, H = top + ch + 22;
+  const slot = (w - left) / RMAX, bw = Math.min(w < 470 ? 26 : 32, slot - 8);
   return (
-    <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} style={{ display: "block" }} role="group" aria-label="Error left at each rank; tap a bar to choose that rank">
+    <svg width="100%" viewBox={`0 0 ${w} ${H}`} style={{ display: "block", maxWidth: w }} role="group" aria-label="Error left at each rank; tap a bar to choose that rank">
       <text x={0} y={12} fontSize={12} fill={C.ink} fontWeight={700}>error left, by rank</text>
-      <text x={w} y={12} fontSize={11.5} fill={C.muted} textAnchor="end">tap a bar</text>
+      <text x={w} y={12} fontSize={11.5} fill={C.muted} textAnchor="end">{w < 470 && !chartH ? "tap a bar" : "pick a bar"}</text>
       {[0, 0.5, 1].map((g) => (
         <g key={g}>
           <line x1={left - 2} x2={w} y1={top + ch * (1 - g)} y2={top + ch * (1 - g)} stroke={C.line2} />
@@ -315,12 +348,12 @@ function NarrowErrors({ w, rank, setRank, tipOn }) {
   );
 }
 
-function NarrowPair({ w, residual, tipOn }) {
-  const gap = 28, S2 = Math.min(150, (w - gap) / 2, N * Math.min(7, (w - 44) / (2 * N + RMAX))), c2 = S2 / N; // never bigger than W
+function NarrowPair({ w, residual, tipOn, size }) {
+  const gap = 28, S2 = size ?? Math.min(170, (w - gap) / 2, N * matrixCell(w)), c2 = S2 / N; // never bigger than W
   const x1 = Math.max(0, (w - 2 * S2 - gap) / 2), x2 = x1 + S2 + gap;
   const top = 20, H = top + S2 + 22;
   return (
-    <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} style={{ display: "block" }} role="img" aria-label="The full target update, and what the rank-r update still misses">
+    <svg width="100%" viewBox={`0 0 ${w} ${H}`} style={{ display: "block", maxWidth: w }} role="img" aria-label="The full target update, and what the rank-r update still misses">
       <text x={x1} y={13} fontSize={12} fill={C.ink} fontWeight={700}>target update</text>
       <Heat M={model.T} x={x1} y={top} cell={c2} scale={SCALE.D} tipOn={tipOn} name="target" />
       <text x={x1} y={top + S2 + 17} fontSize={11.5} fill={C.muted}>full rank</text>

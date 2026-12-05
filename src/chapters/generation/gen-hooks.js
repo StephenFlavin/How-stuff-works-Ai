@@ -1,20 +1,21 @@
-import { useEffect, useState } from "react";
+import { createElement } from "react";
 
 /**
- * Measure an element's content width so SVGs can lay out in real pixels
- * (crisp text at every size, rather than scaling a fixed viewBox down).
- * const [ref, width] = useWidth(600); <div ref={ref}>...</div>
+ * Slider tick labels at a readable size. The shared .slider-ticks style is
+ * 10px, too small on phones, so phones render this row under the Slider instead.
  */
-export function useWidth(initial = 600) {
-  const [el, setEl] = useState(null);
-  const [w, setW] = useState(initial);
-  useEffect(() => {
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setW(Math.max(240, Math.round(entry.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [el]);
-  return [setEl, w];
+export function Ticks({ items, at }) {
+  const base = { fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--muted)", marginTop: -2 };
+  if (!at) {
+    return createElement("div", { "aria-hidden": true, style: { ...base, display: "flex", justifyContent: "space-between" } },
+      items.map((t) => createElement("span", { key: t }, t)));
+  }
+  // positioned ticks (fractions 0..1 along the track), e.g. for a log-scaled slider
+  return createElement("div", { "aria-hidden": true, style: { ...base, position: "relative", height: 16 } },
+    items.map((t, i) => createElement("span", {
+      key: t,
+      style: { position: "absolute", top: 0, whiteSpace: "nowrap", left: `${at[i] * 100}%`, transform: `translateX(${at[i] <= 0 ? 0 : at[i] >= 1 ? -100 : -50}%)` },
+    }, t)));
 }
 
 /** Format a probability as a percentage with sensible precision. */

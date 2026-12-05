@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { C, FONT } from "../../theme.js";
 import { Term, Button, Caption, useTip } from "../../ui/index.js";
-import { useReducedMotion, useTween } from "../../lib/hooks.js";
+import { useReducedMotion, useTween, useElementWidth, useNarrow } from "../../lib/hooks.js";
 import { dot, rng } from "../../lib/math.js";
-import { useWidth, pct, signed } from "./gen-hooks.js";
+import { pct, signed } from "./gen-hooks.js";
 
 export const meta = {
   title: "One token at a time",
@@ -99,6 +99,7 @@ export function Visual() {
   const [st, setSt] = useState({ i: 0, beat: 0 });
   const [playing, setPlaying] = useState(false);
   const reduced = useReducedMotion();
+  const phone = useNarrow();
   const done = st.i >= steps.length;
 
   const nextState = (s) => (s.beat < 3 ? { i: s.i, beat: s.beat + 1 } : { i: s.i + 1, beat: 0 });
@@ -155,13 +156,15 @@ export function Visual() {
           {st.beat < 3 ? "Step ▸" : "Next token ▸"}
         </Button>
         <Button variant="secondary" onClick={() => setPlaying((p) => !p)} disabled={done}>{playing ? "⏸ Pause" : "▶ Play"}</Button>
-        <Button variant="secondary" onClick={() => { setSt({ i: 0, beat: 0 }); setPlaying(false); }}>↻ Restart</Button>
+        <Button variant="secondary" aria-label="Restart" title="Restart" style={phone ? { minWidth: 46, paddingLeft: 12, paddingRight: 12 } : undefined}
+          onClick={() => { setSt({ i: 0, beat: 0 }); setPlaying(false); }}>{phone ? "↻" : "↻ Restart"}</Button>
       </div>
     </div>
   );
 }
 
 function BeatRail({ beat, stepNo, total }) {
+  const narrow = useNarrow();
   return (
     <div>
       <div style={{ display: "flex", alignItems: "stretch", gap: 4 }}>
@@ -169,13 +172,13 @@ function BeatRail({ beat, stepNo, total }) {
           const on = beat === i;
           const past = beat > i;
           return (
-            <div key={b.k} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 4 }}>
+            <div key={b.k} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: narrow ? 3 : 4 }}>
               <div style={{
-                flex: 1, minWidth: 0, borderRadius: 6, padding: "5px 6px", textAlign: "center",
+                flex: 1, minWidth: 0, borderRadius: 6, padding: narrow ? "6px 2px" : "5px 6px", textAlign: "center",
                 border: `1px solid ${on ? C.amber : C.line}`, background: on ? C.amberTint : past ? C.surface2 : "transparent",
                 transition: "background 0.25s, border-color 0.25s",
               }}>
-                <div style={{ fontFamily: FONT.mono, fontSize: 11, fontWeight: on ? 700 : 500, color: on || past ? C.ink : C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                <div style={{ fontFamily: FONT.mono, fontSize: 11, fontWeight: on ? 700 : 500, color: on || past ? C.ink : C.muted, textTransform: "uppercase", letterSpacing: narrow ? 0 : "0.05em", whiteSpace: "nowrap" }}>
                   {b.k}
                 </div>
               </div>
@@ -199,7 +202,7 @@ function BeatRail({ beat, stepNo, total }) {
 const LMIN = -4, LMAX = 10;
 
 function ScoreChart({ step, beat, context }) {
-  const [measure, W] = useWidth(600);
+  const [measure, W] = useElementWidth(600);
   const { ref: tipEl, on: tipOn, node: tipNode } = useTip();
   const hT = useTween(1, 6);
   const lT = useTween(beat >= 1 ? 1 : 0, 7);
@@ -207,7 +210,7 @@ function ScoreChart({ step, beat, context }) {
   const narrow = W < 500;
 
   const rowH = narrow ? 26 : 28;
-  const labelW = narrow ? 74 : 92;
+  const labelW = narrow ? 84 : 92;
   const cellW = narrow ? 6 : 9;
   const stripW = DIM * cellW;
   const gap = narrow ? 10 : 16;
@@ -242,13 +245,13 @@ function ScoreChart({ step, beat, context }) {
   });
 
   return (
-    <div ref={measure} style={{ position: "relative" }}>
+    <div ref={measure} style={{ position: "relative", width: "100%", minWidth: 0, contain: "inline-size" }}>
       <div ref={tipEl} style={{ position: "relative" }}>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ display: "block", overflow: "visible" }} role="img"
           aria-label={`Scores for the next token after "${context || "the prompt"}"`}>
           {/* column headers */}
-                    {showLogit && <text x={logitX} y={12} fontSize={10} fill={beat >= 1 ? C.ink2 : C.muted}>logit = h · row</text>}
-          {showProb && <text x={probX} y={12} fontSize={10} fill={beat >= 2 ? C.ink2 : C.muted}>{narrow ? "probability (softmax)" : "probability"}</text>}
+          {showLogit && <text x={logitX} y={12} fontSize={11} fill={beat >= 1 ? C.ink2 : C.muted}>logit = h · row</text>}
+          {showProb && <text x={probX} y={12} fontSize={11} fill={beat >= 2 ? C.ink2 : C.muted}>{narrow && W >= 340 ? "probability (softmax)" : "probability"}</text>}
 
           {/* h: the final hidden vector */}
           <g opacity={hT}>
@@ -264,9 +267,9 @@ function ScoreChart({ step, beat, context }) {
           {/* zero baseline for logits */}
           {showLogit && <>
             <line x1={zeroX} x2={zeroX} y1={headH - 6} y2={sepY + 6 + rowH} stroke={C.line} strokeWidth={1} />
-            <text x={zeroX} y={headH - 9} fontSize={9.5} fill={C.muted} textAnchor="middle">0</text>
+            <text x={zeroX} y={headH - 9} fontSize={11} fill={C.muted} textAnchor="middle">0</text>
           </>}
-          <text x={labelW + stripW / 2} y={headH - 9} fontSize={9.5} fill={C.muted} textAnchor="middle">{narrow ? "rows" : "unembed rows"}</text>
+          <text x={labelW + stripW / 2} y={headH - 9} fontSize={11} fill={C.muted} textAnchor="middle">{narrow ? "rows" : "unembed rows"}</text>
 
           {/* separator before the unlikely token */}
           <line x1={0} x2={W} y1={sepY} y2={sepY} stroke={C.line2} strokeDasharray="3 4" />
@@ -302,7 +305,7 @@ function ScoreChart({ step, beat, context }) {
                     </text>
                   ) : null}
                 </>}
-                {picked && <text x={probX + 8} y={mid + 4} fontSize={10.5} fontWeight={700} fill={C.onAccent}>✓ pick</text>}
+                {picked && <text x={probX + 8} y={mid + 4} fontSize={11} fontWeight={700} fill={C.onAccent}>✓ pick</text>}
                 <rect x={0} y={y} width={W} height={rowH} fill="transparent" />
               </g>
             );
@@ -310,11 +313,11 @@ function ScoreChart({ step, beat, context }) {
 
           {/* everything else in the vocabulary */}
           <g {...tipOn(`${REST_COUNT.toLocaleString("en-GB")} other tokens · ~${signed(REST_LOGIT)} each · ${pct(step.restP)} in total`)}>
-            <text x={labelW - 12} y={othersY + rowH / 2 + 4} fontSize={narrow ? 10.5 : 11.5} textAnchor="end" fill={C.muted}>50k others</text>
-            <text x={labelW + stripW / 2} y={othersY + rowH / 2 + 4} fontSize={10} textAnchor="middle" fill={C.muted}>⋮</text>
+            <text x={labelW - 12} y={othersY + rowH / 2 + 4} fontSize={11.5} textAnchor="end" fill={C.muted}>50k others</text>
+            <text x={labelW + stripW / 2} y={othersY + rowH / 2 + 4} fontSize={11} textAnchor="middle" fill={C.muted}>⋮</text>
             {showLogit && (
-              <text x={zeroX - 6} y={othersY + rowH / 2 + 4} fontSize={10} textAnchor="end" fill={lT > 0.5 ? C.muted : "transparent"}>
-                each ≈ {signed(REST_LOGIT)}
+              <text x={zeroX - 6} y={othersY + rowH / 2 + 4} fontSize={11} textAnchor="end" fill={lT > 0.5 ? C.muted : "transparent"}>
+                {narrow ? "≈ " : "each ≈ "}{signed(REST_LOGIT)}
               </text>
             )}
             {showProb && <>

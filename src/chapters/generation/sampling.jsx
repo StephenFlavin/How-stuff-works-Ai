@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { C, FONT } from "../../theme.js";
 import { Term, Button, Slider, Segmented, Legend, useTip } from "../../ui/index.js";
-import { useAnimationFrame, useReducedMotion } from "../../lib/hooks.js";
+import { useAnimationFrame, useReducedMotion, useElementWidth, useNarrow } from "../../lib/hooks.js";
 import { softmax, weightedPick, rng } from "../../lib/math.js";
-import { useWidth, pct, signed } from "./gen-hooks.js";
+import { pct, signed } from "./gen-hooks.js";
 
 export const meta = {
   title: "Choosing the next token",
@@ -53,6 +53,8 @@ const TOKENS = [
   { tok: "edible", logit: -2.2, note: "fruit sense" },
 ];
 const N_DRAWS = 20;
+const T_TICKS = ["0 greedy", "1", "2 wild"];
+const P_TICKS = ["0.05", "0.5", "1 off"];
 
 /** temperature -> top-k -> top-p -> renormalise. Returns every intermediate. */
 function pipeline(T, topP, topK) {
@@ -84,9 +86,10 @@ export function Visual() {
   const [shown, setShown] = useState(0);
   const [seed, setSeed] = useState(1);
   const reduced = useReducedMotion();
-  const [measure, W] = useWidth(600);
+  const [measure, W] = useElementWidth(600);
   const { ref: tipEl, on: tipOn, node: tipNode } = useTip();
   const narrow = W < 460;
+  const phone = useNarrow();
 
   const res = useMemo(() => pipeline(T, topP, topK), [T, topP, topK]);
 
@@ -108,7 +111,8 @@ export function Visual() {
   const counts = TOKENS.map((_, i) => (run ? run.draws.slice(0, shown).filter((d) => d === i).length : 0));
   const latest = run && shown > 0 ? run.draws[shown - 1] : -1;
 
-  const cols = narrow ? "62px 1fr 44px 76px" : "86px 1fr 92px 96px";
+  const cols = narrow ? "70px 1fr 40px 64px" : "86px 1fr 92px 96px";
+  const colGap = narrow ? 6 : 10;
   const cutLabel = res.nKeep === TOKENS.length
     ? null
     : T === 0 ? "greedy: only the top token survives" : res.by === "top-k"
@@ -117,38 +121,40 @@ export function Visual() {
         ? `top-p: ${res.nKeep} hold ${pct(res.cumAt[res.nKeep - 1])} ≥ ${topP.toFixed(2)}`
         : `top-p cut: these ${res.nKeep} hold ${pct(res.cumAt[res.nKeep - 1])} ≥ p = ${topP.toFixed(2)}`;
 
-  return (
-    <div className="stack" style={{ gap: 14 }}>
-      <div style={{ fontFamily: FONT.serif, fontSize: 18, color: C.ink }}>
-        {PROMPT}{" "}
-        <span style={{ display: "inline-block", minWidth: 70, borderBottom: `2px solid ${C.amber}`, fontWeight: 700, textAlign: "center", padding: "0 6px" }}>
-          {latest >= 0 ? TOKENS[latest].tok : "___"}
-        </span>
-      </div>
-
-      <div className="row" style={{ gap: 16, alignItems: "flex-start" }}>
+  const sliders = (
+    <>
+      <div className="row" style={{ gap: phone ? 6 : 16, alignItems: "flex-start" }}>
         <div style={{ flex: "1 1 200px" }}>
           <Slider label="1 · temperature" value={T} min={0} max={2} step={0.05} onChange={change(setT)} color={C.amber}
-            format={(v) => (v === 0 ? "0 (greedy)" : v.toFixed(2))} ticks={["0 greedy", "1", "2 wild"]} />
+            format={(v) => (v === 0 ? "0 (greedy)" : v.toFixed(2))} ticks={T_TICKS} />
         </div>
         <div style={{ flex: "1 1 200px" }}>
           <Slider label="2 · top-p" value={topP} min={0.05} max={1} step={0.01} onChange={change(setTopP)} color={C.violet}
-            format={(v) => (v >= 1 ? "1.00 (off)" : v.toFixed(2))} ticks={["0.05", "0.5", "1 off"]} />
+            format={(v) => (v >= 1 ? "1.00 (off)" : v.toFixed(2))} ticks={P_TICKS} />
         </div>
       </div>
+    </>
+  );
+  const legend = <Legend items={[{ label: "after temperature", color: C.muted }, { label: "final (renormalised)", color: C.apple }]} />;
+  const topk = (
+    <>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div className="row" style={{ gap: 8 }}>
           <span className="label">top-k</span>
           <Segmented ariaLabel="top-k" value={topK} onChange={change(setTopK)}
             options={[{ value: 0, label: "off" }, { value: 5, label: "k = 5" }, { value: 3, label: "k = 3" }]} />
         </div>
-        <Legend items={[{ label: "after temperature", color: C.muted }, { label: "final (renormalised)", color: C.apple }]} />
+        {!phone && legend}
       </div>
 
+    </>
+  );
+  const dist = (
+    <>
       {/* the distribution */}
-      <div ref={measure}>
+      <div ref={measure} style={{ width: "100%", minWidth: 0, contain: "inline-size" }}>
         <div ref={tipEl} style={{ position: "relative" }}>
-          <div style={{ display: "grid", gridTemplateColumns: cols, columnGap: 10, alignItems: "end", marginBottom: 4 }} className="caption">
+          <div style={{ display: "grid", gridTemplateColumns: cols, columnGap: colGap, alignItems: "end", marginBottom: 4 }} className="caption">
             <span style={{ textAlign: "right" }}>token</span>
             <span>{narrow ? "probability" : "probability (0–100%)"}</span>
             <span style={{ textAlign: "right" }}>final</span>
@@ -169,7 +175,7 @@ export function Visual() {
                   </div>
                 )}
                 <div {...tipOn(tipText)} style={{
-                  display: "grid", gridTemplateColumns: cols, columnGap: 10, alignItems: "center", height: 28,
+                  display: "grid", gridTemplateColumns: cols, columnGap: colGap, alignItems: "center", height: 28,
                   borderRadius: 6, background: flash ? C.amberTint : "transparent", transition: "background 0.15s",
                 }}>
                   <span style={{ textAlign: "right", fontFamily: FONT.mono, fontSize: narrow ? 12 : 13, color: kept ? C.ink : C.muted, fontWeight: i === 0 ? 700 : 400, whiteSpace: "nowrap" }}>
@@ -193,6 +199,10 @@ export function Visual() {
         </div>
       </div>
 
+    </>
+  );
+  const samp = (
+    <>
       <div className="row">
         <Button onClick={sample} disabled={animating}>Sample {N_DRAWS} ▸</Button>
         <span className="caption" style={{ flex: "1 1 180px" }}>
@@ -201,6 +211,20 @@ export function Visual() {
             : <>Draw {N_DRAWS} tokens from the final (red) distribution.</>}
         </span>
       </div>
+    </>
+  );
+
+  return (
+    <div className="stack" style={{ gap: 14 }}>
+      <div style={{ fontFamily: FONT.serif, fontSize: 18, color: C.ink }}>
+        {PROMPT}{" "}
+        <span style={{ display: "inline-block", minWidth: 70, borderBottom: `2px solid ${C.amber}`, fontWeight: 700, textAlign: "center", padding: "0 6px" }}>
+          {latest >= 0 ? TOKENS[latest].tok : "___"}
+        </span>
+      </div>
+
+      {sliders}
+      {phone ? <>{legend}{dist}{samp}{topk}</> : <>{topk}{dist}{samp}</>}
       {run && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }} aria-label="draw sequence">
           {run.draws.slice(0, shown).map((d, j) => (
@@ -221,12 +245,17 @@ export function Visual() {
 }
 
 function Tally({ n, narrow, active }) {
-  const tick = narrow ? 2 : 3;
+  // phones: tally marks in rows of ten (2 × 10 grid) so 20 draws fit a narrow column
+  const marks = narrow
+    ? <div style={{ display: "grid", gridTemplateColumns: "repeat(10, 2px)", gridAutoRows: 6, gap: "2px 1px", height: 14, alignContent: "center", flexShrink: 0 }}>
+      {Array.from({ length: n }, (_, j) => <span key={j} style={{ background: C.ink2, borderRadius: 1 }} />)}
+    </div>
+    : <div style={{ display: "flex", gap: 1, height: 14, alignItems: "stretch", flexShrink: 0 }}>
+      {Array.from({ length: n }, (_, j) => <span key={j} style={{ width: 3, background: C.ink2, borderRadius: 1 }} />)}
+    </div>;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0 }}>
-      <div style={{ display: "flex", gap: 1, height: 14, alignItems: "stretch" }}>
-        {Array.from({ length: n }, (_, j) => <span key={j} style={{ width: tick, background: C.ink2, borderRadius: 1 }} />)}
-      </div>
+      {marks}
       <span style={{ fontFamily: FONT.mono, fontSize: 11, color: n ? C.ink : C.muted }}>{active ? n : ""}</span>
     </div>
   );
