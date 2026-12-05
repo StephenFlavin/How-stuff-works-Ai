@@ -276,7 +276,7 @@ svg .serif { font-family: var(--font-serif); }
 .chart-tip { max-width: min(260px, 80vw); white-space: normal; }
 
 /* Fingers: generous hit areas everywhere (the visuals are the point on phones). */
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 820px) {
   .slider input[type="range"] { height: 34px; margin: 0; }
   .seg button { min-height: 38px; padding: 8px 14px; }
   .btn { min-height: 42px; }

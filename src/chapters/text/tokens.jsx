@@ -64,7 +64,7 @@ function Chip({ t, selected, onSelect, tip }) {
         fontFamily: FONT.mono, color: C.ink,
       }}>
       <span style={{ fontSize: 14, fontWeight: 600, whiteSpace: "pre", color: isByte ? C.ink2 : C.ink }}><Piece text={t.piece} /></span>
-      <span style={{ fontSize: 10.5, color: C.muted }}>{fmtInt(t.id)}</span>
+      <span style={{ fontSize: 11.5, color: C.muted }}>{fmtInt(t.id)}</span>
     </button>
   );
 }
@@ -120,7 +120,7 @@ export function Visual() {
       </div>
 
       <div>
-        <Label style={{ marginBottom: 8 }}>Tokens · click one</Label>
+        <Label style={{ marginBottom: 8 }}>Tokens · pick one</Label>
         <div ref={tipEl} style={{ position: "relative", display: "flex", flexWrap: "wrap", gap: 6, alignItems: "flex-start", minHeight: 52 }}>
           {groups.map((g, gi) => g.group ? (
             <div key={gi} style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
@@ -130,7 +130,7 @@ export function Visual() {
                     tip={tipOn(`byte 0x${hex(t.id)} of “${t.char}” · id ${t.id}`)} />
                 ))}
               </div>
-              <div style={{ width: "100%", borderTop: `1.5px solid ${C.amber}`, textAlign: "center", fontFamily: FONT.mono, fontSize: 10.5, color: C.ink2, paddingTop: 2 }}>
+              <div style={{ width: "100%", borderTop: `1.5px solid ${C.amber}`, textAlign: "center", fontFamily: FONT.mono, fontSize: 11.5, color: C.ink2, paddingTop: 2 }}>
                 {g.char} = {g.items.length} bytes
               </div>
             </div>

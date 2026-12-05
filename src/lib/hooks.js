@@ -107,4 +107,4 @@ function useMedia(query) {
 export const useNarrow = () => useMedia("(max-width: 560px)");
 
 /** true when the primary pointer is a finger: no hover, so anything hover-only needs a tap equivalent. */
-export const useCoarsePointer = () => useMedia("(pointer: coarse)");
+export const useCoarsePointer = () => useMedia("(pointer: coarse), (hover: none)");

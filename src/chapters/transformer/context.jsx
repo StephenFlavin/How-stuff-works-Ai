@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Term, Label, Legend, Segmented, Button, useTip } from "../../ui/index.js";
 import { C, FONT } from "../../theme.js";
-import { useTween } from "../../lib/hooks.js";
+import { useTween, useNarrow, useCoarsePointer } from "../../lib/hooks.js";
 import { Scene } from "../text/Scene.jsx";
 import { WORDS, WORD, TECH_C, FRUIT_C, toXYZ, cos } from "../text/space.js";
 
@@ -118,6 +118,10 @@ export function Visual() {
   const later = pos > pr.apple ? senseAt(pr, pos) : atApple;
   const weights = attention(pr, pos);
   const { ref: tipEl, on: tipOn, node: tipNode } = useTip();
+  const narrow = useNarrow();
+  const coarse = useCoarsePointer();
+  const touchy = coarse || narrow;
+  const tapWord = touchy ? "tap" : "click";
 
   // smooth: every coordinate eases from wherever it currently is
   const av = useTween3(atApple.v, 5);
@@ -133,7 +137,7 @@ export function Visual() {
       return { ...w, dim: !cue && !anchor, ring: cue, bold: cue, label: cue || anchor ? w.label : "" };
     }),
     { id: "static", label: moved > 0.12 ? "apple (lookup)" : "", group: "apple", ghost: true, p: toXYZ(A) },
-    { id: "ctx", label: close ? "" : `${pr.tokens[pr.apple]} (in context)`, group: "apple", below: true, p: toXYZ(av) },
+    { id: "ctx", label: close ? "" : `${pr.tokens[pr.apple]} (in context)`, group: "apple", below: laterOn <= 0.5, p: toXYZ(av) },
     { id: "later", label: laterOn > 0.5 ? `read at “${pr.tokens[pos]}”` : "", group: "amber", size: 0.8, below: true, opacity: laterOn, p: toXYZ(lv) },
   ];
   const lines = [
@@ -147,8 +151,8 @@ export function Visual() {
   const cuesNow = later.used.map((j) => `“${pr.tokens[j]}”`);
   let note;
   if (pos === pr.apple) {
-    if (pr.apple === 0) note = <>“{appleWord}” is the very first token: there is nothing earlier to look at, so its vector stays at the ambiguous lookup point. The clues later in the sentence are hidden by the causal mask. <b>Click a later word →</b></>;
-    else if (!cuesBefore.length) note = <>At “{appleWord}” the model has only seen {earlier.map((w) => `“${w}”`).join(", ")}. No clue yet, and the causal mask hides everything after, so this vector stays ambiguous. <b>Click a later word →</b></>;
+    if (pr.apple === 0) note = <>“{appleWord}” is the very first token: there is nothing earlier to look at, so its vector stays at the ambiguous lookup point. The clues later in the sentence are hidden by the causal mask. <b>{touchy ? "Tap" : "Click"} a later word →</b></>;
+    else if (!cuesBefore.length) note = <>At “{appleWord}” the model has only seen {earlier.map((w) => `“${w}”`).join(", ")}. No clue yet, and the causal mask hides everything after, so this vector stays ambiguous. <b>{touchy ? "Tap" : "Click"} a later word →</b></>;
     else note = <>At “{appleWord}”, attention looks back at {cuesBefore.join(", ")} and pulls the vector toward <b>{pr.cues[atApple.used[0]][0]}</b>.</>;
   } else {
     note = <>At “{pr.tokens[pos]}”, attention can see “{appleWord}” and {cuesNow.join(", ")}, so the meaning is resolved here. The vector at “{appleWord}” itself is never revised: earlier positions are computed once and reused.</>;
@@ -159,23 +163,34 @@ export function Visual() {
     ...(pos > pr.apple ? [{ key: "l", title: `read at “${pr.tokens[pos]}” (position ${pos + 1})`, short: `at “${pr.tokens[pos]}”`, v: lv, opacity: Math.max(0.2, laterOn) }] : []),
   ];
 
+  const legend = [{ label: narrow ? "apple, own position" : "apple at its own position", color: C.apple }, { label: narrow ? "read later" : "read at a later word", color: C.amber }, { label: "tech", color: C.tech }, { label: "fruit", color: C.fruit }];
+
   return (
     <div className="stack">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <Segmented ariaLabel="Prompt" value={pi} onChange={choose}
-          options={PROMPTS.map((p, i) => ({ value: i, label: p.label }))} />
-      </div>
+      {narrow ? (
+        // phones: a compact 2x2 grid so switching prompts never pushes the scene down
+        <div className="seg" role="group" aria-label="Prompt" style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
+          {PROMPTS.map((p, i) => (
+            <button key={p.id} type="button" aria-pressed={i === pi} onClick={() => choose(i)} style={{ minHeight: 40 }}>{p.label}</button>
+          ))}
+        </div>
+      ) : (
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <Segmented ariaLabel="Prompt" value={pi} onChange={choose}
+            options={PROMPTS.map((p, i) => ({ value: i, label: p.label }))} />
+        </div>
+      )}
 
       {/* the prompt, with attention from the current position */}
       <div>
-        <div className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
-          <Label>Reading at <b style={{ color: C.ink }}>“{pr.tokens[pos]}”</b> · {pr.where} {appleWord}</Label>
-          <div className="row" style={{ gap: 6 }}>
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 8, flexWrap: narrow ? "nowrap" : "wrap" }}>
+          <Label>Reading at <b style={{ color: C.ink }}>“{pr.tokens[pos]}”</b>{narrow ? "" : ` · ${pr.where} ${appleWord}`}</Label>
+          <div className="row" style={{ gap: 6, flexWrap: "nowrap", flex: "none" }}>
             <Button variant="secondary" small disabled={pos === pr.apple} onClick={() => setPos(pos - 1)} aria-label="Previous position">◀</Button>
-            <Button variant="secondary" small disabled={pos === pr.tokens.length - 1} onClick={() => setPos(pos + 1)} aria-label="Next position">next word ▶</Button>
+            <Button variant="secondary" small disabled={pos === pr.tokens.length - 1} onClick={() => setPos(pos + 1)} aria-label="Next position">{narrow ? "next ▶" : "next word ▶"}</Button>
           </div>
         </div>
-        <div ref={tipEl} style={{ position: "relative", display: "flex", flexWrap: "wrap", gap: "8px 5px" }}>
+        <div ref={tipEl} style={{ position: "relative", display: "flex", flexWrap: "wrap", gap: narrow ? "8px 6px" : "8px 5px", minHeight: narrow ? 104 : undefined, alignContent: "flex-start" }}>
           {pr.tokens.map((tk, j) => {
             const visible = j <= pos;
             const isApple = j === pr.apple, isCur = j === pos, clickable = j >= pr.apple;
@@ -184,15 +199,17 @@ export function Visual() {
             const tip = !visible ? `“${tk}” comes later: masked from “${pr.tokens[pos]}”`
               : isCur ? `“${tk}” attends to itself: ${Math.round(wgt * 100)}%`
               : `“${pr.tokens[pos]}” → “${tk}”: ${Math.round(wgt * 100)}% of attention${cue ? ` · ${cue[0]} clue` : ""}`;
+            // on touch a tap on a later word moves the reading position, so a tip
+            // describing the old position would be stale: the bars say it instead
             return (
-              <button key={j} type="button" {...tipOn(tip)} onClick={() => clickable && setPos(j)}
+              <button key={j} type="button" {...(touchy && clickable && !isCur ? {} : tipOn(tip))} onClick={() => clickable && setPos(j)}
                 aria-disabled={!clickable} aria-pressed={isCur}
                 style={{
-                  display: "inline-flex", flexDirection: "column", alignItems: "stretch", gap: 4, padding: 0,
-                  background: "none", border: 0, cursor: clickable ? "pointer" : "default",
+                  display: "inline-flex", flexDirection: "column", alignItems: "stretch", gap: 4, padding: 0, minWidth: 40,
+                  background: "none", border: 0, cursor: clickable ? "pointer" : "default", WebkitTapHighlightColor: "transparent",
                 }}>
                 <span style={{
-                  padding: "4px 8px", borderRadius: 6, fontSize: 15, fontFamily: FONT.serif, lineHeight: 1.3,
+                  padding: touchy ? "7px 10px" : "4px 8px", borderRadius: 6, fontSize: touchy ? 16 : 15, textAlign: "center", fontFamily: FONT.serif, lineHeight: 1.3,
                   background: isApple ? C.appleTint : visible && cue ? (cue[0] === "tech" ? C.techTint : C.fruitTint) : C.raised,
                   border: `1.5px ${visible ? "solid" : "dashed"} ${isCur ? C.amber : isApple ? C.apple : C.line}`,
                   boxShadow: isCur ? `0 0 0 2px ${C.amber}` : "none",
@@ -208,20 +225,33 @@ export function Visual() {
           {tipNode}
         </div>
         <div className="caption" style={{ marginTop: 6 }}>
-          <span style={{ color: C.violet, fontWeight: 700 }}>▬</span> attention from “{pr.tokens[pos]}” (illustrative) · dashed = later, masked · click a word from “{appleWord}” on
+          {narrow
+            ? <><span style={{ color: C.violet, fontWeight: 700 }}>▬</span> attention · {pr.where} · dashed = masked · {tapWord} a word from “{appleWord}” on</>
+            : <><span style={{ color: C.violet, fontWeight: 700 }}>▬</span> attention from “{pr.tokens[pos]}” (illustrative) · dashed = later, masked · {tapWord} a word from “{appleWord}” on</>}
         </div>
       </div>
 
-      <div style={{ margin: "-4px -6px -8px" }}>
+      <div style={{ margin: narrow ? "-6px -4px -4px" : "-4px -6px -8px" }}>
         <Scene points={points} lines={lines} center={SCENE_CENTER} height={280} zoom={0.8} axisLabels={false} initialRot={0.12}
+          phoneMaxAspect={0.75}
           ariaLabel="3D plot: apple's vector moving between the tech and fruit clusters. Drag to rotate." />
       </div>
-      <Legend items={[{ label: "apple at its own position", color: C.apple }, { label: `read at a later word`, color: C.amber }, { label: "tech", color: C.tech }, { label: "fruit", color: C.fruit }]} />
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 16, alignItems: "start" }}>
-        <CosBars rows={cosRows} />
-        <div className="callout" style={{ "--callout": pos > pr.apple ? C.amber : C.apple, fontSize: 14 }}>{note}</div>
-      </div>
+      {narrow ? (
+        // phones: the cosine readout sits right under the scene, so both stay in view while switching
+        <>
+          <CosBars rows={cosRows} />
+          <Legend items={legend} />
+          <div className="callout" style={{ "--callout": pos > pr.apple ? C.amber : C.apple, fontSize: 14 }}>{note}</div>
+        </>
+      ) : (
+        <>
+          <Legend items={legend} />
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 16, alignItems: "start" }}>
+            <CosBars rows={cosRows} />
+            <div className="callout" style={{ "--callout": pos > pr.apple ? C.amber : C.apple, fontSize: 14 }}>{note}</div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

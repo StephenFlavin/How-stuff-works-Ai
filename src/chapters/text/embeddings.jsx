@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Term, Label, Legend, useTip } from "../../ui/index.js";
 import { C, FONT } from "../../theme.js";
 import { fmtInt, rng } from "../../lib/math.js";
+import { useCoarsePointer, useNarrow } from "../../lib/hooks.js";
 import { Scene } from "./Scene.jsx";
 import { WORDS, WORD, CENTER, neighbours } from "./space.js";
 import { vocabId, SPACE } from "./tokenizer.js";
@@ -41,6 +42,8 @@ export function Visual() {
   const nn = neighbours(active, 5);
   const top = nn.slice(0, 3).map((n) => n.id);
   const { ref: tipEl, on: tipOn, node: tipNode } = useTip();
+  const coarse = useCoarsePointer(), narrow = useNarrow();
+  const touchy = coarse || narrow;
 
   const points = WORDS.map((p) => ({ ...p, bold: top.includes(p.id) }));
   const lines = [
@@ -56,11 +59,12 @@ export function Visual() {
     <div className="stack">
       <div style={{ margin: "-6px -6px 0" }}>
         <Scene points={points} lines={lines} active={active} center={CENTER}
-          onHover={setHover} onSelect={setSelected} height={400} zoom={0.5} initialRot={0.12} />
+          onHover={setHover} onSelect={(id) => { setSelected(id); setHover(null); }} height={400} zoom={0.5} initialRot={0.12}
+          phoneMaxAspect={1.05} />
       </div>
       <div className="row" style={{ justifyContent: "space-between", marginTop: -10 }}>
         <Legend items={[{ label: "apple", color: C.apple }, { label: "tech", color: C.tech }, { label: "fruit", color: C.fruit }, { label: "other", color: C.muted }]} />
-        <span className="caption">drag to rotate · hover or tap a word</span>
+        <span className="caption">{touchy ? "tap a word · swipe sideways to rotate" : "drag to rotate · hover or click a word"}</span>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16 }}>
