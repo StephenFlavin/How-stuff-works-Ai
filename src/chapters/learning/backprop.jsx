@@ -2,8 +2,8 @@ import { useState } from "react";
 import { C } from "../../theme.js";
 import { Term, Button, Segmented, Caption, Label, Callout, Legend, useTip } from "../../ui/index.js";
 import { rng, fmtCompact, fmtInt } from "../../lib/math.js";
-import { useAnimationFrame, useReducedMotion } from "../../lib/hooks.js";
-import { MiniLine, useWidth } from "./learn-ui.jsx";
+import { useAnimationFrame, useReducedMotion, useElementWidth, useNarrow } from "../../lib/hooks.js";
+import { MiniLine } from "./learn-ui.jsx";
 import { VOCAB, EXAMPLES, DIM, H1, H2, V, APPLE, initParams, forward, gradOne, gradBatch, meanLoss, sgd } from "./learn-net.js";
 
 export const meta = {
@@ -30,6 +30,8 @@ const MANY_LR = 0.3;
 const MANY_STEPS = 400;
 const BATCH = 3;
 const REAL_TOKENS = 15e12; // illustrative size of a large pretraining run
+
+const STEPPER = { minWidth: 40, minHeight: 40, padding: "0 10px" };
 
 const STAGES = [
   { btn: "▸ Forward pass", note: "Press Forward pass to run the example through the network." },
@@ -58,6 +60,7 @@ export function Visual() {
 // ---------------------------------------------------------------------------
 function OneStep({ P, setP, onReset }) {
   const reduced = useReducedMotion();
+  const narrow = useNarrow();
   const [exIdx, setExIdx] = useState(0);
   const [stage, setStage] = useState(0); // 0 ready, 1 forward done, 2 backward done, 3 updated
   const [anim, setAnim] = useState(null); // { dir: "fwd" | "bwd", t }
@@ -109,13 +112,14 @@ function OneStep({ P, setP, onReset }) {
 
   return (
     <div className="stack" style={{ gap: 12 }}>
-      <div className="row" style={{ gap: 8 }}>
-        <span className="label">Example {exIdx + 1}/{EXAMPLES.length}</span>
-        <Button small variant="secondary" aria-label="Previous example" onClick={() => pickExample((exIdx + EXAMPLES.length - 1) % EXAMPLES.length)} disabled={!!anim}>◂</Button>
-        <span style={{ fontFamily: "var(--font-mono)", fontSize: 14, padding: "3px 10px", borderRadius: 6, background: "var(--surface-2)", border: `1px solid ${C.line}` }}>
+      <div className="row" style={{ gap: 8, flexWrap: narrow ? "nowrap" : undefined }}>
+        {!narrow && <span className="label">Example {exIdx + 1}/{EXAMPLES.length}</span>}
+        <Button small variant="secondary" style={STEPPER} aria-label="Previous example" onClick={() => pickExample((exIdx + EXAMPLES.length - 1) % EXAMPLES.length)} disabled={!!anim}>◂</Button>
+        <span style={{ fontFamily: "var(--font-mono)", fontSize: 14, padding: "3px 10px", borderRadius: 6, background: "var(--surface-2)", border: `1px solid ${C.line}`, flex: narrow ? "1 1 auto" : undefined, minWidth: 0, textAlign: "center", whiteSpace: "nowrap" }}>
           {VOCAB[ex.ctx[0]]} {VOCAB[ex.ctx[1]]} → <b style={{ color: C.apple }}>{VOCAB[ex.target]}</b>
+          {narrow && <span className="caption" style={{ marginLeft: 8 }}>{exIdx + 1}/{EXAMPLES.length}</span>}
         </span>
-        <Button small variant="secondary" aria-label="Next example" onClick={() => pickExample((exIdx + 1) % EXAMPLES.length)} disabled={!!anim}>▸</Button>
+        <Button small variant="secondary" style={STEPPER} aria-label="Next example" onClick={() => pickExample((exIdx + 1) % EXAMPLES.length)} disabled={!!anim}>▸</Button>
       </div>
       <NetView P={stage === 3 ? snap.prevP : P} E={P.E} prevE={stage === 3 ? snap.prevP.E : null} ex={ex} f={f} sig={snap?.sig} G={snap?.G}
         pulse={pulse} pulseDir={anim?.dir} showAct={showAct} showGrad={showGrad} probsAfter={stage === 3 ? snap.after.p : null}
@@ -162,6 +166,8 @@ function trainSteps(state, params, n) {
 
 function ManySteps({ P, setP, onReset }) {
   const reduced = useReducedMotion();
+  const narrow = useNarrow();
+  const [pane, setPane] = useState("curves");
   const [run, setRun] = useState(() => freshRun(P));
   const [running, setRunning] = useState(false);
 
@@ -183,40 +189,63 @@ function ManySteps({ P, setP, onReset }) {
   const n = run.apple.length;
   const moved = n > 10 ? Math.hypot(...run.apple[n - 1].map((v, d) => v - run.apple[n - 11][d])) : null;
   const yAbs = Math.max(1.4, ...run.apple.flat().map(Math.abs));
-  const floorY = 20 + 84 - (0.198 / 2.4) * 84; // MiniLine inner coords: pad.t 20, ih 84
 
-  return (
-    <div className="stack" style={{ gap: 12 }}>
+  const net = (
+    <>
       <NetView P={P} E={P.E} ex={EXAMPLES[0]} f={forward(P, EXAMPLES[0])} showAct={9} showGrad={9} quiet
         heat={run.heat} batchRows={run.step ? new Set(run.batchRows) : null} />
       <Caption center>Weights after {run.step} steps (shown on “a ripe → apple”). Rows glow when their token is in the batch; “pie” and “phone” only ever appear as answers, so their rows never get a gradient.</Caption>
-      <div className="row" style={{ alignItems: "flex-start", gap: 16 }}>
-        <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-          <Label>Average loss, all 7 examples</Label>
-          <MiniLine w={270} h={130} xMax={MANY_STEPS} yMax={2.4} yTicks={[0, 1, 2]} fmtY={(t) => t.toFixed(0)} xLabel="training step"
-            series={[{ values: run.loss, color: C.ink2 }]} tipAt={(i) => `step ${i}: loss ${run.loss[i].toFixed(3)}`}
-            marker={<line x1={34} x2={260} y1={floorY} y2={floorY} stroke={C.muted} strokeDasharray="3 3" />} />
-          <Caption>dashed: best possible (0.20). “she ate” is followed by “a” once and “apple” once.</Caption>
-        </div>
-        <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-          <Label><b style={{ color: C.apple }}>apple</b>’s embedding row</Label>
-          <MiniLine w={270} h={130} xMax={MANY_STEPS} yMin={-yAbs} yMax={yAbs} yTicks={[-1, 0, 1]} fmtY={(t) => t.toFixed(0)} xLabel="training step" directLabels
-            series={appleSeries.map((v, d) => ({ values: v, color: C.apple, opacity: [1, 0.7, 0.45][d], label: `d${d + 1}` }))}
-            tipAt={(i) => `step ${i}: [${run.apple[i].map((v) => v.toFixed(2)).join(", ")}]`} />
-          <Caption>{moved == null ? "moves while it is useful, then settles" : `moved ${moved.toFixed(3)} in the last 10 steps`}</Caption>
-        </div>
+    </>
+  );
+  const charts = (
+    <div className="row" style={{ alignItems: "flex-start", gap: 16 }}>
+      <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+        <Label>Average loss, all 7 examples</Label>
+        <MiniLine w={270} h={narrow ? 120 : 130} xMax={MANY_STEPS} yMax={2.4} yTicks={[0, 1, 2]} fmtY={(t) => t.toFixed(0)} xLabel="training step"
+          series={[{ values: run.loss, color: C.ink2 }]} tipAt={(i) => `step ${i}: loss ${run.loss[i].toFixed(3)}`} ariaLabel="Average loss over training steps"
+          marker={({ Y, x0, x1 }) => <line x1={x0} x2={x1} y1={Y(0.198)} y2={Y(0.198)} stroke={C.muted} strokeDasharray="3 3" />} />
+        <Caption>dashed: best possible (0.20). “she ate” is followed by “a” once and “apple” once.</Caption>
       </div>
-      <div className="row" style={{ gap: 20, rowGap: 8 }}>
-        <Stat label="step" value={`${run.step} / ${MANY_STEPS}`} />
-        <Stat label="loss" value={L.toFixed(3)} />
-        <Stat label="predictions (toy)" value={fmtInt(run.step * BATCH)} />
-        <Stat label="a large run, same point*" value={`${fmtCompact(frac * REAL_TOKENS)} tokens`} />
+      <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+        <Label><b style={{ color: C.apple }}>apple</b>’s embedding row</Label>
+        <MiniLine w={270} h={narrow ? 120 : 130} xMax={MANY_STEPS} yMin={-yAbs} yMax={yAbs} yTicks={[-1, 0, 1]} fmtY={(t) => t.toFixed(0)} xLabel="training step" directLabels
+          series={appleSeries.map((v, d) => ({ values: v, color: C.apple, opacity: [1, 0.7, 0.45][d], label: `d${d + 1}` }))} ariaLabel="apple's embedding row over training steps"
+          tipAt={(i) => `step ${i}: [${run.apple[i].map((v) => v.toFixed(2)).join(", ")}]`} />
+        <Caption>{moved == null ? "moves while it is useful, then settles" : `moved ${moved.toFixed(3)} in the last 10 steps`}</Caption>
       </div>
-      <div className="row">
-        <Button onClick={start} disabled={run.step >= MANY_STEPS}>{running ? "Pause" : run.step >= MANY_STEPS ? "Done ✓" : run.step ? "Resume ▸" : "Train ▸"}</Button>
-        <Button variant="secondary" onClick={reset} disabled={running}>Reset</Button>
-        <span className="caption">random batches of {BATCH} examples · learning rate {MANY_LR} · *illustrative, ~15T-token run</span>
-      </div>
+    </div>
+  );
+  const stats = (
+    <div className="row" style={{ gap: narrow ? 14 : 20, rowGap: 8 }}>
+      <Stat label="step" value={`${run.step} / ${MANY_STEPS}`} />
+      <Stat label="loss" value={L.toFixed(3)} />
+      <Stat label="predictions (toy)" value={fmtInt(run.step * BATCH)} />
+      <Stat label="a large run, same point*" value={`${fmtCompact(frac * REAL_TOKENS)} tokens`} />
+    </div>
+  );
+  const buttons = (
+    <div className="row">
+      <Button onClick={start} disabled={run.step >= MANY_STEPS}>{running ? "Pause" : run.step >= MANY_STEPS ? "Done ✓" : run.step ? "Resume ▸" : "Train ▸"}</Button>
+      <Button variant="secondary" onClick={reset} disabled={running}>Reset</Button>
+      <span className="caption">random batches of {BATCH} examples · learning rate {MANY_LR} · *illustrative, ~15T-token run</span>
+    </div>
+  );
+
+  // Phones: controls and the two charts first, so the loss is visible while it trains; the weights follow.
+  return narrow ? (
+    <div className="stack" style={{ gap: 12 }}>
+      {buttons}
+      {stats}
+      <Segmented ariaLabel="Show" value={pane} onChange={setPane}
+        options={[{ value: "curves", label: "Loss & apple row" }, { value: "weights", label: "Weights" }]} />
+      {pane === "curves" ? charts : net}
+    </div>
+  ) : (
+    <div className="stack" style={{ gap: 12 }}>
+      {net}
+      {charts}
+      {stats}
+      {buttons}
     </div>
   );
 }
@@ -237,65 +266,97 @@ function Stat({ label, value }) {
 const WEIGHT_COUNT = V * DIM + (H1 * DIM * 2 + H1) + (H2 * H1 + H2) + (V * H2 + V);
 const ROW0 = 30, ROWH = 34;
 const rowMid = (r) => ROW0 + r * ROWH + 14;
-const NET_W = 430, NET_H = 330;
-const COLX = [36, 132, 228, 316];
-const LAYER_YS = [
-  [88, 114, 140, 196, 222, 248],
-  Array.from({ length: H1 }, (_, i) => 166 + (i - (H1 - 1) / 2) * 48),
-  Array.from({ length: H2 }, (_, i) => 166 + (i - (H2 - 1) / 2) * 48),
-  Array.from({ length: V }, (_, i) => rowMid(i)),
-];
-const TABLE_W = 206;
+const SIDE_MIN = 520; // below this the table and the network stack
+
+/**
+ * Network geometry in real pixels for a drawing area `W` wide.
+ * Outputs sit at outTop + i*outGap (in the side-by-side layout they line up with the table rows).
+ */
+function netGeo(W, quiet, outTop, outGap) {
+  const barW = W < 360 ? 40 : 48;
+  const c0 = 30, c3 = W - (13 + 60 + barW + 4);
+  const gap = (c3 - c0) / 3;
+  const mid = outTop + (outGap * (V - 1)) / 2;
+  const hg = Math.min(48, outGap * 1.5);
+  const ys = [
+    [mid - 80, mid - 56, mid - 32, mid + 32, mid + 56, mid + 80],
+    Array.from({ length: H1 }, (_, i) => mid + (i - (H1 - 1) / 2) * hg),
+    Array.from({ length: H2 }, (_, i) => mid + (i - (H2 - 1) / 2) * hg),
+    Array.from({ length: V }, (_, i) => outTop + i * outGap),
+  ];
+  const bottom = outTop + outGap * (V - 1) + 14;
+  const h = quiet ? bottom : bottom + 24;
+  return { colx: [c0, c0 + gap, c0 + 2 * gap, c3], ys, w: W, h, barX: c3 + 13 + 60, barW, short: gap < 72 };
+}
 
 function NetView(props) {
-  const [widthEl, width] = useWidth();
-  const compact = width < 500;
+  const [measureRef, width] = useElementWidth(300);
+  const side = width >= SIDE_MIN;
   const { ref: tipEl, on: tipOn, node: tipNode } = useTip();
   const { ex, lookedOn, gradRows, pulseDir, pulse, quiet } = props;
   const arrowCol = gradRows ? C.apple : lookedOn ? C.amber : C.muted;
-  return (
-    <div ref={widthEl} style={{ position: "relative" }}>
-      <div ref={tipEl} style={{ position: "relative" }}>
-        {compact ? (
-          <div className="stack" style={{ gap: 6 }}>
-            <svg viewBox={`0 0 300 ${ROW0 + V * ROWH}`} width="100%" style={{ display: "block" }} role="img" aria-label="Embedding table">
-              <TableG {...props} w={300} tipOn={tipOn} />
-            </svg>
-            <svg viewBox={`0 0 ${NET_W} ${quiet ? 312 : NET_H}`} width="100%" style={{ display: "block" }} role="img" aria-label="Network: inputs, two hidden layers, output scores">
-              <NetG {...props} tipOn={tipOn} />
-            </svg>
-          </div>
-        ) : (
-          <svg viewBox={`0 0 ${TABLE_W + 24 + NET_W} ${quiet ? 312 : NET_H}`} width="100%" style={{ display: "block" }} role="img" aria-label="Embedding table feeding a small network">
-            <TableG {...props} w={TABLE_W} tipOn={tipOn} />
-            {!quiet && [0, 1].map((g) => {
-              const y1 = rowMid(ex.ctx[g]), x1 = TABLE_W + 2;
-              const ys = LAYER_YS[0].slice(g * 3, g * 3 + 3), y2 = (ys[0] + ys[2]) / 2, x2 = TABLE_W + 24 + COLX[0] - 14;
-              const lit = lookedOn || gradRows;
-              return (
-                <path key={g} d={`M${x1},${y1} C${x1 + 22},${y1} ${x2 - 22},${y2} ${x2},${y2}`} fill="none" stroke={arrowCol}
-                  strokeWidth={lit ? 2 : 1.2} strokeDasharray={lit ? undefined : "3 3"} opacity={lit ? 0.9 : 0.7} />
-              );
-            })}
-            {pulse != null && pulse < 0 && (
-              <rect x={TABLE_W - 40} y={22} width={60} height={NET_H - 34} rx={14} fill={pulseDir === "fwd" ? C.amber : C.apple} opacity={0.12} />
-            )}
-            <g transform={`translate(${TABLE_W + 24} 0)`}><NetG {...props} tipOn={tipOn} /></g>
+  const W = Math.max(280, width);
+  const tableH = ROW0 + V * ROWH;
+  const lit = lookedOn || gradRows;
+  const lookupPulse = pulse != null && pulse < 0;
+  const pulseCol = pulseDir === "fwd" ? C.amber : C.apple;
+
+  if (!side) {
+    const geo = netGeo(W, quiet, 42, 29);
+    return (
+      <div ref={measureRef} style={{ width: "100%", minWidth: 0 }}>
+        <div ref={tipEl} className="stack" style={{ position: "relative", gap: 4 }}>
+          <svg width={W} height={tableH} viewBox={`0 0 ${W} ${tableH}`} style={{ display: "block" }} role="img" aria-label="Embedding table">
+            {lookupPulse && <rect x={0} y={ROW0 - 4} width={W} height={tableH - ROW0 + 2} rx={10} fill={pulseCol} opacity={0.12} />}
+            <TableG {...props} w={W} tipOn={tipOn} />
           </svg>
-        )}
+          {!quiet && (
+            <div className="caption" style={{ textAlign: "center", color: arrowCol, fontWeight: lit ? 700 : 400 }}>
+              {gradRows ? <>▲ gradients reach the “{VOCAB[ex.ctx[0]]}” and “{VOCAB[ex.ctx[1]]}” rows</> : <>▼ rows “{VOCAB[ex.ctx[0]]}” and “{VOCAB[ex.ctx[1]]}” feed the inputs</>}
+            </div>
+          )}
+          <svg width={W} height={geo.h} viewBox={`0 0 ${W} ${geo.h}`} style={{ display: "block" }} role="img" aria-label="Network: inputs, two hidden layers, output scores">
+            <NetG {...props} geo={geo} tipOn={tipOn} />
+          </svg>
+          {tipNode}
+        </div>
+      </div>
+    );
+  }
+
+  const TW = Math.round(Math.min(260, Math.max(200, W * 0.38))), GAP = 22;
+  const geo = netGeo(W - TW - GAP, quiet, rowMid(0), ROWH);
+  const H = Math.max(tableH + 4, geo.h);
+  const nx = TW + GAP;
+  return (
+    <div ref={measureRef} style={{ width: "100%", minWidth: 0 }}>
+      <div ref={tipEl} style={{ position: "relative" }}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ display: "block" }} role="img" aria-label="Embedding table feeding a small network">
+          {lookupPulse && <rect x={TW - 46} y={22} width={70} height={tableH - 18} rx={14} fill={pulseCol} opacity={0.12} />}
+          <TableG {...props} w={TW} tipOn={tipOn} title="EMBEDDING TABLE" />
+          {!quiet && [0, 1].map((g) => {
+            const y1 = rowMid(ex.ctx[g]), x1 = TW + 2;
+            const ys = geo.ys[0].slice(g * 3, g * 3 + 3), y2 = (ys[0] + ys[2]) / 2, x2 = nx + geo.colx[0] - 14;
+            return (
+              <path key={g} d={`M${x1},${y1} C${x1 + 22},${y1} ${x2 - 22},${y2} ${x2},${y2}`} fill="none" stroke={arrowCol}
+                strokeWidth={lit ? 2 : 1.2} strokeDasharray={lit ? undefined : "3 3"} opacity={lit ? 0.9 : 0.7} />
+            );
+          })}
+          <g transform={`translate(${nx} 0)`}><NetG {...props} geo={geo} tipOn={tipOn} /></g>
+        </svg>
         {tipNode}
       </div>
     </div>
   );
 }
 
-function TableG({ E, prevE, ex, w, lookedOn, gradRows, changedRows, G, heat, batchRows, tipOn }) {
-  const labelW = 52, markW = 16;
+function TableG({ E, prevE, ex, w, lookedOn, gradRows, changedRows, G, heat, batchRows, tipOn, title = "EMBEDDING TABLE · one row per token" }) {
+  const labelW = 56, markW = 16;
   const cw = (w - labelW - markW) / DIM;
   const R = 1.3;
   return (
     <g>
-      <text x={0} y={14} fontSize={10} fill={C.muted}>EMBEDDING TABLE · one row per token</text>
+      <text x={0} y={14} fontSize={11} fill={C.muted}>{title}</text>
       {VOCAB.map((tok, r) => {
         const y = ROW0 + r * ROWH;
         const looked = (lookedOn && ex.ctx.includes(r)) || (batchRows && batchRows.has(r));
@@ -309,7 +370,7 @@ function TableG({ E, prevE, ex, w, lookedOn, gradRows, changedRows, G, heat, bat
           <g key={tok} {...tipOn(tipText)}>
             <rect x={0} y={y} width={w} height={ROWH - 4} rx={6} fill={bg} />
             {heat && <rect x={0} y={y} width={w} height={ROWH - 4} rx={6} fill={C.amberTint} opacity={heatOp} />}
-            <text x={6} y={y + 19} fontSize={12.5} fontWeight={isApple ? 700 : 400} fill={isApple ? C.apple : C.ink}>{tok}</text>
+            <text x={6} y={y + 19} fontSize={13} fontWeight={isApple ? 700 : 400} fill={isApple ? C.apple : C.ink}>{tok}</text>
             {E[r].map((v, d) => {
               const x = labelW + d * cw, cx = x + cw / 2 - 1;
               const half = cw / 2 - 6;
@@ -320,7 +381,7 @@ function TableG({ E, prevE, ex, w, lookedOn, gradRows, changedRows, G, heat, bat
               return (
                 <g key={d}>
                   <rect x={x + 1} y={y + 2} width={cw - 4} height={ROWH - 8} rx={4} fill={C.raised} stroke={changed ? C.apple : C.line2} />
-                  <text x={cx} y={y + 15} fontSize={10.5} fill={C.ink} textAnchor="middle">{v.toFixed(2)}</text>
+                  <text x={cx} y={y + 15} fontSize={12} fill={C.ink} textAnchor="middle">{v.toFixed(2)}</text>
                   <line x1={x + 6} x2={x + cw - 8} y1={y + 22} y2={y + 22} stroke={C.line2} strokeWidth={3} strokeLinecap="round" />
                   <rect x={v < 0 ? cx - bw : cx} y={y + 20.5} width={Math.max(1, bw)} height={3} rx={1.5} fill={isApple ? C.apple : C.ink2} />
                   {changed && <line x1={pvx} x2={pvx} y1={y + 18} y2={y + 26} stroke={C.ink} strokeWidth={1.2} strokeDasharray="1.5 1.5" />}
@@ -335,7 +396,9 @@ function TableG({ E, prevE, ex, w, lookedOn, gradRows, changedRows, G, heat, bat
   );
 }
 
-function NetG({ P, ex, f, sig, G, pulse, pulseDir, showAct, showGrad, probsAfter, quiet, tipOn }) {
+function NetG({ P, ex, f, sig, G, pulse, pulseDir, showAct, showGrad, probsAfter, quiet, tipOn, geo }) {
+  const { colx: COLX, ys: LAYER_YS, w: NET_W, h: NET_H } = geo;
+  const fs = 11, fsOut = 12;
   const Ws = [P.W1, P.W2, P.W3];
   const Gs = G ? [G.W1, G.W2, G.W3] : null;
   const acts = f ? [f.x, f.h1, f.h2, f.p] : null;
@@ -349,10 +412,10 @@ function NetG({ P, ex, f, sig, G, pulse, pulseDir, showAct, showGrad, probsAfter
   const R = 8;
   return (
     <g>
-      {["inputs", "hidden 1", "hidden 2", "scores"].map((t, i) => (
-        <text key={t} x={COLX[i]} y={14} fontSize={10} fill={C.muted} textAnchor="middle">{t.toUpperCase()}</text>
+      {(geo.short ? ["inputs", "layer 1", "layer 2", "scores"] : ["inputs", "hidden 1", "hidden 2", "scores"]).map((t, i) => (
+        <text key={t} x={COLX[i]} y={14} fontSize={fs} fill={C.muted} textAnchor="middle">{t.toUpperCase()}</text>
       ))}
-      {bandX != null && <rect x={bandX - 18} y={22} width={36} height={NET_H - 34} rx={14} fill={pulseDir === "fwd" ? C.amber : C.apple} opacity={0.14} />}
+      {bandX != null && <rect x={bandX - 18} y={22} width={36} height={NET_H - (quiet ? 26 : 48)} rx={14} fill={pulseDir === "fwd" ? C.amber : C.apple} opacity={0.14} />}
       {Ws.map((M, li) => M.map((row, b) => row.map((w, a) => {
         const gradOn = Gs && showGrad <= li + 0.5;
         const fwdOn = !quiet && acts && pulseDir === "fwd" && pulse >= li && pulse <= li + 1.3;
@@ -366,7 +429,7 @@ function NetG({ P, ex, f, sig, G, pulse, pulseDir, showAct, showGrad, probsAfter
         );
       })))}
       {[0, 1].map((g) => (
-        <text key={g} x={COLX[0]} y={LAYER_YS[0][g * 3] - 15} fontSize={11.5} fill={C.ink} textAnchor="middle" fontWeight={700}>“{VOCAB[ex.ctx[g]]}”</text>
+        <text key={g} x={COLX[0]} y={LAYER_YS[0][g * 3] - 15} fontSize={fsOut} fill={C.ink} textAnchor="middle" fontWeight={700}>“{VOCAB[ex.ctx[g]]}”</text>
       ))}
       {LAYER_YS.map((ys, li) => ys.map((y, i) => {
         const a = acts && showAct >= li ? acts[li][i] : null;
@@ -388,10 +451,10 @@ function NetG({ P, ex, f, sig, G, pulse, pulseDir, showAct, showGrad, probsAfter
       {LAYER_YS[3].map((y, i) => {
         const isT = i === ex.target;
         const p = probs && showAct >= 3 ? probs[i] : null;
-        const bx = COLX[3] + 62, bw = 48;
+        const bx = geo.barX, bw = geo.barW;
         return (
           <g key={`o${i}`}>
-            <text x={COLX[3] + 13} y={y + 4} fontSize={11} fill={isT ? C.apple : C.ink2} fontWeight={isT ? 700 : 400}>{VOCAB[i]}{isT ? " ✓" : ""}</text>
+            <text x={COLX[3] + 13} y={y + 4} fontSize={fsOut} fill={isT ? C.apple : C.ink2} fontWeight={isT ? 700 : 400}>{VOCAB[i]}{isT ? " ✓" : ""}</text>
             <rect x={bx} y={y - 4} width={bw} height={8} rx={4} fill={C.line2} />
             {p != null && <rect x={bx} y={y - 4} width={Math.max(4, p * bw)} height={8} rx={4} fill={isT ? C.apple : C.ink2} opacity={isT ? 1 : 0.5} />}
             {p != null && probsAfter && f && Math.abs(probsAfter[i] - f.p[i]) > 0.004 && (
@@ -401,12 +464,12 @@ function NetG({ P, ex, f, sig, G, pulse, pulseDir, showAct, showGrad, probsAfter
         );
       })}
       {f && showAct >= 3 && !quiet && (
-        <text x={NET_W - 2} y={NET_H - 6} fontSize={12} fill={C.ink} textAnchor="end" fontWeight={700}>
+        <text x={NET_W - 2} y={NET_H - 6} fontSize={fsOut} fill={C.ink} textAnchor="end" fontWeight={700}>
           loss {(probsAfter ? -Math.log(probsAfter[ex.target]) : f.loss).toFixed(2)}
         </text>
       )}
       {pulseDir && (
-        <text x={COLX[1] + 48} y={NET_H - 6} fontSize={11.5} fontWeight={700} fill={pulseDir === "fwd" ? C.amber : C.apple} textAnchor="middle">
+        <text x={2} y={NET_H - 6} fontSize={fsOut} fontWeight={700} fill={pulseDir === "fwd" ? C.amber : C.apple} textAnchor="start">
           {pulseDir === "fwd" ? "forward: activations →" : "← backward: gradients"}
         </text>
       )}
