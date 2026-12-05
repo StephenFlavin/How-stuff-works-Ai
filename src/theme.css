@@ -264,3 +264,9 @@ svg text { font-family: var(--font-mono); }
 svg .serif { font-family: var(--font-serif); }
 
 @keyframes blink { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }
+
+/* Phones: the visual is the star, so show it before the prose. */
+@media (max-width: 820px) {
+  .step-grid { display: flex; flex-direction: column; }
+  .step-grid .visual { order: -1; }
+}

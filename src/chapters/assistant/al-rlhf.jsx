@@ -176,7 +176,7 @@ function Chart({ sim, t, peak }) {
         {peak.t < T - 2 && (
           <g>
             <circle cx={x(peak.t)} cy={y(peak.tq)} r={3.5} fill="none" stroke={C.fruit} strokeWidth={1.5} />
-            <text x={x(peak.t) + 6} y={y(peak.tq) + 22} fontSize={11} fill={C.muted}>best real answer</text>
+            <text x={x(peak.t) + 6} y={y(peak.tq) + 22} fontSize={11} fill={C.muted} stroke={C.surface} strokeWidth={4} paintOrder="stroke" strokeLinejoin="round">best real answer</text>
           </g>
         )}
         <circle cx={x(ti)} cy={y(end.rm)} r={3.5} fill={C.tech} />

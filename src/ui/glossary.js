@@ -41,6 +41,8 @@ export const GLOSSARY = {
   "parameter": "One learned number (a weight). Modern models have billions of them.",
   "pretraining": "The first, largest training stage: next-token prediction over trillions of tokens of raw text.",
   // assistant
+  "post-training": "Everything after pretraining (fine-tuning, preference tuning, RL) that turns a base model into a useful assistant.",
+  "reference model": "A frozen copy of the model from before a training stage, used to measure (and limit) how far the new model drifts.",
   "base model": "A model after pretraining only — a powerful autocomplete with no particular instinct to answer or help.",
   "SFT": "Supervised fine-tuning — further next-token training on curated (prompt, ideal answer) examples.",
   "RLHF": "Reinforcement learning from human feedback — train a reward model on human preferences, then optimise the model to score well on it.",

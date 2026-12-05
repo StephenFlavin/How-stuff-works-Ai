@@ -67,8 +67,8 @@ export function Legend({ items }) {
 /**
  * Hover tooltip layer for SVG/HTML charts. Wrap the chart in a
  * position:relative container, then:
- *   const tip = useTip();
- *   <div style={{position:"relative"}} ref={tip.ref}> <svg> <rect {...tip.on("fast · 42%")} /> </svg> {tip.node} </div>
+ *   const { ref: attachTip, on: tipOn, node: tipNode } = useTip();   // destructure: lint rejects ref={tip.ref}
+ *   <div style={{position:"relative"}} ref={attachTip}> <svg> <rect {...tipOn("fast · 42%")} /> </svg> {tipNode} </div>
  */
 export function useTip() {
   const [state, setState] = useState(null);
