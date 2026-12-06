@@ -183,7 +183,7 @@ export function ChunkPanel() {
       <div ref={attachSize} style={{ width: "100%", minWidth: 0 }}>
         <div style={{ position: "relative" }} ref={attachTip}>
           <svg width={width} height={H + 18} style={{ display: "block" }} role="img" aria-label={`Similarity of each chunk to the question; chunk ${best.ci + 1} scores highest at ${best.score.toFixed(2)}`}>
-            <text x={0} y={11} fontSize={11} fill={C.muted}>similarity to the question, per chunk</text>
+            <text x={left} y={11} fontSize={11} fill={C.muted}>similarity to the question, per chunk</text>
             {[0, 1].map((g) => (
               <g key={g}>
                 <line x1={left - 2} x2={width} y1={16 + (H - 16) * (1 - g)} y2={16 + (H - 16) * (1 - g)} stroke={C.line2} />

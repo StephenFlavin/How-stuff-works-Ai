@@ -234,6 +234,9 @@ code { font-family: var(--font-mono); font-size: 0.88em; background: var(--surfa
 .callout { background: var(--surface-2); border-left: 3px solid var(--callout, var(--amber)); border-radius: 0 8px 8px 0; padding: 10px 14px; font-size: 14.5px; line-height: 1.55; }
 
 .term { border-bottom: 1.5px dotted var(--violet); cursor: help; }
+/* in-text links to other steps */
+.step-body a, .visual .caption a { color: inherit; text-decoration: underline; text-decoration-color: var(--apple); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.step-body a:hover, .visual .caption a:hover { color: var(--apple); }
 .term-pop {
   position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
   width: 250px; max-width: 78vw; z-index: 60; background: var(--ink); color: var(--bg);
