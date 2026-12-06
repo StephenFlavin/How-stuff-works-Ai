@@ -2,6 +2,7 @@
 //   meta   - { title, lede, layout: "split" | "wide" }
 //   Body   - the explanatory text (React component)
 //   Visual - the interactive visualisation (React component)
+import * as s_intro from "./chapters/intro/intro.jsx";
 import * as s_tokens from "./chapters/text/tokens.jsx";
 import * as s_embeddings from "./chapters/text/embeddings.jsx";
 import * as s_network from "./chapters/transformer/network.jsx";
@@ -26,6 +27,7 @@ import * as s_evals from "./chapters/practice/evals.jsx";
 import * as s_recap from "./chapters/recap/recap.jsx";
 
 export const CHAPTERS = [
+  { id: "intro", title: "Start here", steps: [{ id: "intro", mod: s_intro }] },
   { id: "text", title: "Text into numbers", steps: [{ id: "tokens", mod: s_tokens }, { id: "embeddings", mod: s_embeddings }] },
   { id: "transformer", title: "Inside the model", steps: [{ id: "network", mod: s_network }, { id: "attention", mod: s_attention }, { id: "position", mod: s_position }, { id: "block", mod: s_block }, { id: "context", mod: s_context }] },
   { id: "generation", title: "Writing an answer", steps: [{ id: "generation", mod: s_generation }, { id: "sampling", mod: s_sampling }, { id: "context-window", mod: s_context_window }] },

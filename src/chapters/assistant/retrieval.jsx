@@ -29,7 +29,7 @@ export function Body() {
       </p>
       <p>
         Each chunk then goes through an <Term k="embedding model">embedding model</Term>, a cousin of the <Term k="embedding">embeddings</Term> from
-        chapter 1 that turns a whole passage into one vector. The vectors, with their text and metadata, go into a <Term k="vector database">vector database</Term>.
+        the <a href="#/embeddings">embeddings step</a> that turns a whole passage into one vector. The vectors, with their text and metadata, go into a <Term k="vector database">vector database</Term>.
         Picking the model is a trade-off (tab 2): more dimensions usually mean better matches but more storage and slower search, and
         it must handle your languages and input lengths. Questions must be embedded by the same model as the documents: change the
         model and you re-embed everything.
