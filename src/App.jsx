@@ -1,14 +1,15 @@
 import { Component, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CHAPTERS, STEPS } from "./content.js";
+import Landing from "./Landing.jsx";
 
 // ---------------------------------------------------------------------------
-// Routing: #/<step-id>. Unknown or empty hash -> first step.
+// Routing: #/<step-id>. Empty or unknown hash -> the landing page.
 // ---------------------------------------------------------------------------
 const subscribeHash = (cb) => { window.addEventListener("hashchange", cb); return () => window.removeEventListener("hashchange", cb); };
 const readHash = () => window.location.hash.replace(/^#\/?/, "");
 function useStep() {
   const id = useSyncExternalStore(subscribeHash, readHash, () => "");
-  return STEPS.find((s) => s.id === id) || STEPS[0];
+  return STEPS.find((s) => s.id === id) || null;
 }
 const href = (step) => `#/${step.id}`;
 
@@ -32,7 +33,7 @@ function useVisited(current) {
   const [visited, setVisited] = useState(() => {
     try { return new Set(JSON.parse(localStorage.getItem("hsw-visited") || "[]")); } catch { return new Set(); }
   });
-  if (!visited.has(current)) {
+  if (current && !visited.has(current)) {
     const next = new Set(visited); next.add(current);
     setVisited(next);
     localStorage.setItem("hsw-visited", JSON.stringify([...next]));
@@ -106,7 +107,28 @@ function Toc({ step, visited, onNavigate }) {
 export default function App() {
   const step = useStep();
   const [theme, toggleTheme] = useTheme();
-  const visited = useVisited(step.id);
+  const visited = useVisited(step?.id);
+  if (!step) return <Home visited={visited} theme={theme} toggleTheme={toggleTheme} />;
+  return <StepPage step={step} visited={visited} theme={theme} toggleTheme={toggleTheme} />;
+}
+
+function Home({ visited, theme, toggleTheme }) {
+  useEffect(() => {
+    document.title = "How large language models work · Apple in space";
+    window.scrollTo({ top: 0 });
+  }, []);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
+      if (e.key === "ArrowRight") window.location.hash = href(STEPS[0]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return <Landing visited={visited} theme={theme} toggleTheme={toggleTheme} />;
+}
+
+function StepPage({ step, visited, theme, toggleTheme }) {
   const [drawer, setDrawer] = useState(false);
   const prev = STEPS[step.index - 1];
   const next = STEPS[step.index + 1];
@@ -123,7 +145,7 @@ export default function App() {
     const onKey = (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
       if (e.key === "ArrowRight") go(STEPS[step.index + 1]);
-      if (e.key === "ArrowLeft") go(STEPS[step.index - 1]);
+      if (e.key === "ArrowLeft") { if (step.index === 0) window.location.hash = "#/"; else go(STEPS[step.index - 1]); }
       if (e.key === "Escape") setDrawer(false);
     };
     window.addEventListener("keydown", onKey);
@@ -137,7 +159,7 @@ export default function App() {
     <div className="shell">
       <div className={`drawer-backdrop ${drawer ? "is-open" : ""}`} onClick={() => setDrawer(false)} />
       <nav className={`sidebar ${drawer ? "is-open" : ""}`} aria-label="Contents">
-        <a className="brand" href={href(STEPS[0])} onClick={() => setDrawer(false)}>
+        <a className="brand" href="#/" onClick={() => setDrawer(false)} aria-label="Apple in space: home">
           <span className="brand-title">Apple in space<span className="dot">.</span></span>
           <span className="brand-sub">how large language models work</span>
         </a>
@@ -181,7 +203,8 @@ export default function App() {
           </div>
 
           <nav className="pager" aria-label="Step navigation">
-            {prev ? <a href={href(prev)}><span className="dir">← Previous</span><span className="name">{prev.mod.meta.title}</span></a> : <span />}
+            {prev ? <a href={href(prev)}><span className="dir">← Previous</span><span className="name">{prev.mod.meta.title}</span></a>
+              : <a href="#/"><span className="dir">← Home</span><span className="name">Overview</span></a>}
             {next && <a className="next" href={href(next)}><span className="dir">Next →</span><span className="name">{next.mod.meta.title}</span></a>}
           </nav>
           <div className="kbd-hint">← → keys to move between steps</div>
@@ -189,7 +212,7 @@ export default function App() {
 
         {/* phones: thumb-reachable step navigation */}
         <nav className="bottombar" aria-label="Step navigation (compact)">
-          <a className={`bb-btn ${prev ? "" : "is-disabled"}`} href={prev ? href(prev) : undefined} aria-label={prev ? `Previous: ${prev.mod.meta.title}` : "No previous step"}>‹</a>
+          <a className="bb-btn" href={prev ? href(prev) : "#/"} aria-label={prev ? `Previous: ${prev.mod.meta.title}` : "Home"}>‹</a>
           <button className="bb-mid" onClick={() => setDrawer(true)} aria-label="Open contents">
             <span className="bb-dots" aria-hidden="true">
               {STEPS.map((s) => (

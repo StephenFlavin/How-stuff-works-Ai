@@ -2,7 +2,7 @@
 // console error / page error / error-boundary message, optionally poke every
 // control and save screenshots.
 //
-//   node tests/smoke.mjs --base http://localhost:4173/ [--only tokens,attention] [--shots dir] [--interact]
+//   node tests/smoke.mjs --base http://localhost:4173/ [--only home,tokens,attention] [--shots dir] [--interact]
 //
 // Expects a server already running (npm run preview / npm run dev).
 import { chromium } from "playwright";
@@ -30,8 +30,22 @@ async function run(viewport, theme, tag) {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.goto(base);
-  await page.waitForSelector(".toc-step a");
-  const ids = await page.$$eval(".toc-step a", (as) => as.map((a) => a.getAttribute("href").replace("#/", "")));
+  // the bare URL is the landing page: check it, then read the step list from its journey map
+  await page.waitForSelector(".landing .lp-step a");
+  if (!only || only.includes("home")) {
+    if (args.interact) {
+      for (const b of (await page.$$(".lp-chip")).slice(0, 6)) {
+        try { await b.click({ timeout: 500 }); await page.waitForTimeout(80); } catch { /* detached */ }
+      }
+      await page.waitForTimeout(300);
+    }
+    const now = await page.evaluate(() => window.location.hash);
+    if (now && now !== "#/") errors.push(`landing navigated away: ${now}`);
+    if (shots) await page.screenshot({ path: `${shots}/${tag}-home.png`, fullPage: true });
+    if (errors.length) failures.push({ id: "home", tag, errors: [...errors] });
+    console.log(`${errors.length ? "FAIL" : "ok  "} ${tag} home${errors.length ? "\n      " + errors.join("\n      ") : ""}`);
+  }
+  const ids = await page.$$eval(".lp-step a", (as) => as.map((a) => a.getAttribute("href").replace("#/", "")));
   for (const id of ids) {
     if (only && !only.includes(id)) continue;
     errors.length = 0;
