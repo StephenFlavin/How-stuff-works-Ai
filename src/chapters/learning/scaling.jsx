@@ -178,15 +178,15 @@ function LossVsCompute({ logC, setLogC }) {
                 points={pts(lcs.map((lc) => [X(lc), Y(loss(s.N, tokensFor(10 ** lc, s.N)))]))} />
             ))}
             <polyline fill="none" stroke={C.ink} strokeWidth={2.6} points={pts(lcs.map((lc) => [X(lc), Y(optimum(10 ** lc).L)]))} />
-            <polyline fill="none" stroke={C.ink2} strokeWidth={1.6} strokeDasharray="5 4"
-              points={pts(lcs.filter((lc) => lc >= 18).map((lc) => [X(lc), Y(fit.predict(10 ** lc))]))} />
+            {!excess && <polyline fill="none" stroke={C.ink2} strokeWidth={1.6} strokeDasharray="5 4"
+              points={pts(lcs.filter((lc) => lc >= 18).map((lc) => [X(lc), Y(fit.predict(10 ** lc))]))} />}
             <rect x={pad.l} y={pad.t} width={X(Math.log10(runs[runs.length - 1].C)) - pad.l + 6} height={ih} fill={C.ink} opacity={0.04} />
             {runs.map((r, i) => (
               <circle key={i} cx={X(Math.log10(r.C))} cy={Y(r.L)} r={3.6} fill={C.raised} stroke={C.ink} strokeWidth={1.4} />
             ))}
           </g>
           <line x1={bx} x2={bx} y1={pad.t} y2={pad.t + ih} stroke={C.ink} strokeWidth={1} strokeDasharray="2 3" />
-          <circle cx={bx} cy={Y(forecast)} r={3.5} fill="none" stroke={C.ink2} strokeWidth={1.4} />
+          {!excess && <circle cx={bx} cy={Y(forecast)} r={3.5} fill="none" stroke={C.ink2} strokeWidth={1.4} />}
           <circle cx={bx} cy={by} r={6} fill={C.ink} stroke={C.raised} strokeWidth={2} />
           <text x={bx + (bx > W * 0.62 ? -9 : 9)} y={Math.max(pad.t + 30, by - 28)} fontSize={FS} fontWeight={700} fill={C.ink} {...HALO}
             textAnchor={bx > W * 0.62 ? "end" : "start"}>best: {fmtCount(best.N)} params</text>
@@ -215,7 +215,7 @@ function LossVsCompute({ logC, setLogC }) {
           {excess ? "✓ " : ""}Subtract the floor
         </Button>
       </div>
-      <Caption>Each coloured curve is one model size trained on more and more tokens: it falls, then flattens when the model is too small to use more data. The black frontier touches whichever size is best at each budget. The dashed forecast is fitted only to the seven cheap runs in the shaded strip (each lands a little off the curve, so new runs shift it). {excess ? "With the floor removed, the frontier is a straight line: a power law." : "Subtract the floor to see the straight line."}</Caption>
+      <Caption>Each coloured curve is one model size trained on more and more tokens: it falls, then flattens when the model is too small to use more data. The thick frontier line touches whichever size is best at each budget. The dashed forecast is fitted only to the seven cheap runs in the shaded strip (each lands a little off the curve, so new runs shift it). {excess ? "With the floor removed, the frontier is very nearly a straight line: a power law. (Forecast hidden: it fitted its own floor.)" : "Subtract the floor to see the straight line."}</Caption>
     </div>
   );
 }
