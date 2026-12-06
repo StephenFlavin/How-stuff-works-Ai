@@ -86,12 +86,12 @@ export function NoiseTab() {
       </Callout>
       <div className="row">
         <Button onClick={runOnce} disabled={playing}>Run again ▸</Button>
-        <Button variant="secondary" onClick={runAll} disabled={playing || shown >= RUNS}>Run {RUNS} times</Button>
+        <Button variant="secondary" onClick={runAll} disabled={playing || shown >= RUNS}>{narrow ? `Run ${RUNS}×` : `Run ${RUNS} times`}</Button>
         <Button variant="secondary" onClick={reset} disabled={playing || shown === 1}>Reset</Button>
       </div>
       <div className="row" style={{ gap: narrow ? 14 : 22, rowGap: 8, alignItems: "flex-start" }}>
         <Stat label="margin of error, A" value={`±${moe(pa, n).toFixed(1)} pts`} />
-        <Stat label="B ahead, one run" value={d > 0 ? `${Math.round(pAhead * 100)}% chance` : "50/50"} />
+        <Stat label="B ahead, one run" value={d <= 0 ? "50/50" : pAhead > 0.999 ? ">99.9%" : `${Math.round(pAhead * 100)}% chance`} />
         <Stat label={`B ahead, ${shown} run${shown > 1 ? "s" : ""}`} value={`${bWins}${ties ? ` (+${ties} tie${ties > 1 ? "s" : ""})` : ""}`} />
         <Stat label="needed for 95%" value={need ? `≈${fmtInt(need)} q` : "never"} />
       </div>
