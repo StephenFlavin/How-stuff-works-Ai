@@ -103,7 +103,7 @@ export function WriteTab() {
         </Caption>
       </div>
 
-      <div style={{ minHeight: 150 }}>
+      <div style={{ minHeight: 140 }}>
         {cur ? (
           <CandBars step={cur} total={curTotal} n={st.seq.length + 1} />
         ) : (
@@ -118,7 +118,7 @@ export function WriteTab() {
         <Button variant="secondary" onClick={play} disabled={done}>{playing ? "❚❚ Pause" : "▶ Play"}</Button>
         <Button variant="secondary" onClick={() => reset()} disabled={st.seq.length === 0}>Reset</Button>
       </div>
-      <Legend items={[{ label: "most likely candidate", color: C.apple }, { label: "other candidates", color: C.ink2 }, { label: "token just added", color: C.appleTint }]} />
+      <Legend items={[{ label: "most likely candidate", color: C.apple }, { label: "other candidates", color: C.ink2 }]} />
     </div>
   );
 }

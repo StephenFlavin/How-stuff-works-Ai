@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { C, FONT } from "../../theme.js";
 import { Button, Caption, Callout, Label } from "../../ui/index.js";
+import { useNarrow } from "../../lib/hooks.js";
 import { GUESSES, guessRows } from "./intro-data.js";
 
 const NAV = { minWidth: 44, minHeight: 36 };
@@ -9,6 +10,7 @@ const NAV = { minWidth: 44, minHeight: 36 };
 export const pct = (p) => (p >= 0.1 ? `${Math.round(p * 100)}%` : p >= 0.01 ? `${(p * 100).toFixed(1)}%` : p >= 0.001 ? `${(p * 100).toFixed(2)}%` : "<0.1%");
 
 export function GuessTab({ onDone }) {
+  const narrow = useNarrow();
   const [i, setI] = useState(0);
   const [picks, setPicks] = useState(() => GUESSES.map(() => null));
   const g = GUESSES[i];
@@ -43,7 +45,7 @@ export function GuessTab({ onDone }) {
 
       <div>
         <Label style={{ marginBottom: 6 }}>{pick ? "Your guess" : "What comes next? Your guess:"}</Label>
-        <div className="row" style={{ gap: 8 }} role="group" aria-label="Choose the next word">
+        <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr 1fr" : "repeat(4, max-content)", gap: 8 }} role="group" aria-label="Choose the next word">
           {g.choices.map((w) => (
             <Button key={w} variant={pick === w ? "primary" : "secondary"} small aria-pressed={pick === w}
               style={{ minHeight: 36, minWidth: 64, ...(pick === w ? { background: C.violet, borderColor: C.violet } : null) }}
