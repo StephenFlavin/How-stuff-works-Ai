@@ -80,7 +80,7 @@ function ChooseModel() {
       </div>
 
       <div className="stack" style={{ gap: 6 }}>
-        <div className="label">vector storage · {fmtCompact(n)} chunks × dims × {F.bytes >= 1 ? `${F.bytes} B` : "⅛ B"}</div>
+        <div className="label">vector storage (chunks × dims × bytes)</div>
         {MODELS.map((x) => <Bar key={x.id} label={x.name} value={storeOf(x)} max={maxStore} text={fmtBytes(storeOf(x))} on={x.id === mid} color={C.violet} />)}
       </div>
       <div className="stack" style={{ gap: 6 }}>
@@ -99,22 +99,22 @@ function ChooseModel() {
 
 // ---- mismatch: query embedded by a different model ----
 const PTS = [
-  { label: "Pie tips", x: 0.2, y: 0.2, t: "fruit" },
-  { label: "Bramley", x: 0.1, y: 0.42, t: "fruit" },
-  { label: "Granny Smith", x: 0.24, y: 0.6, t: "fruit" },
-  { label: "Orchard care", x: 0.12, y: 0.84, t: "fruit" },
-  { label: "AAPL shares", x: 0.88, y: 0.2, t: "tech" },
-  { label: "iPhone guide", x: 0.74, y: 0.46, t: "tech" },
-  { label: "Mac chips", x: 0.9, y: 0.66, t: "tech" },
-  { label: "Founded 1976", x: 0.68, y: 0.86, t: "tech" },
+  { label: "Pie tips", x: 0.2, y: 0.12, t: "fruit" },
+  { label: "Bramley", x: 0.08, y: 0.34, t: "fruit" },
+  { label: "Granny Smith", x: 0.24, y: 0.52, t: "fruit" },
+  { label: "Orchard care", x: 0.1, y: 0.74, t: "fruit" },
+  { label: "AAPL shares", x: 0.88, y: 0.12, t: "tech" },
+  { label: "iPhone guide", x: 0.76, y: 0.34, t: "tech" },
+  { label: "Mac chips", x: 0.9, y: 0.62, t: "tech" },
+  { label: "Founded 1976", x: 0.74, y: 0.9, t: "tech" },
 ];
-const QA = { x: 0.27, y: 0.36 }; // the pie question, embedded by the same model
-const QB = { x: 0.8, y: 0.36 }; // the same text from another model, read as if it were in this space
+const QA = { x: 0.3, y: 0.24 }; // the pie question, embedded by the same model
+const QB = { x: 0.8, y: 0.28 }; // the same text from another model, read as if it were in this space
 
 function Mismatch() {
   const [same, setSame] = useState(true);
   const [attach, width] = useElementWidth(520);
-  const w = width, h = Math.round(Math.min(250, Math.max(190, w * 0.5)));
+  const w = width, h = Math.round(Math.min(250, Math.max(236, w * 0.5)));
   const pad = 14;
   const X = (x) => pad + x * (w - 2 * pad), Y = (y) => pad + y * (h - 2 * pad);
   const q = same ? QA : QB;

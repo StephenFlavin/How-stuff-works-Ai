@@ -168,7 +168,7 @@ export function ChunkPanel() {
           return (
             <div key={sec} style={{ marginBottom: sec < 3 ? 6 : 0 }}>
               {units.filter(([u]) => u.kind === "h").map(([u, i]) => (
-                <div key={i} style={{ fontWeight: 700, fontFamily: "var(--font-serif)", fontSize: sec === 0 ? 16 : 14.5 }}>
+                <div key={i} style={{ fontWeight: 700, fontSize: sec === 0 ? 15.5 : 14 }}>
                   {Array.from({ length: u.end - u.start }, (_, k) => tokSpan(u.start + k))}
                 </div>
               ))}
@@ -191,7 +191,7 @@ export function ChunkPanel() {
               </g>
             ))}
             {chunks.map((c) => {
-              const x = left + c.ci * slot + (slot - bw) / 2, h = Math.max(1, c.score) * (H - 16);
+              const x = left + c.ci * slot + (slot - bw) / 2, h = Math.max(0.02, c.score) * (H - 16);
               const on = c.ci === best.ci;
               return (
                 <g key={c.ci} {...tipOn(`chunk ${c.ci + 1}: similarity ${c.score.toFixed(2)} · ${c.tokens} tokens`)}>

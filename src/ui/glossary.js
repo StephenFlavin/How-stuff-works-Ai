@@ -95,6 +95,11 @@ export const GLOSSARY = {
   "MCP": "Model Context Protocol — an open standard for connecting AI apps to tools and data. A tool written once as an MCP server works in any app that supports it.",
   "MCP server": "A small program that offers tools (each with a name, a description and an argument schema) and data to any MCP-capable app, which relays the model's calls to it.",
   "agent": "A model run in a loop with tools: it calls a tool, reads the result, decides the next step, and repeats until the task is done.",
+  "prompt injection": "Instructions hidden in text the model reads (a web page, a document, a tool result) that try to make it do something the user never asked for.",
+  "harness": "The software around the model: it builds the prompt, spots tool calls, runs them, pastes results back and decides when to stop.",
+  "Matryoshka embedding": "An embedding trained so its first few hundred numbers already work on their own, letting you trade a little accuracy for much smaller vectors.",
+  "HNSW": "Hierarchical navigable small world: a popular approximate-search index that hops through a layered graph of neighbours towards the query.",
+  "metadata filter": "A plain condition (source, date, topic, user) applied alongside vector search, so only allowed or relevant chunks come back.",
   // in practice
   "prefill": "Processing the whole prompt in one parallel pass to build its KV cache. Fast per token, because the GPU works on all of them at once.",
   "decode": "Generating the answer one token at a time. Each token needs a full pass that rereads all the weights, so it is limited by memory bandwidth.",
