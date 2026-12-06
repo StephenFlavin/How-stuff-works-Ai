@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CHAPTERS, STEPS } from "./content.js";
 import { C } from "./theme.js";
 import { useReducedMotion, useTween } from "./lib/hooks.js";
 import { Scene } from "./chapters/text/Scene.jsx";
-import { WORDS, WORD, TECH_C, FRUIT_C, toXYZ, cos } from "./chapters/text/space.js";
+import { WORDS, WORD, TECH_C, FRUIT_C, toXYZ } from "./chapters/text/space.js";
 
 // One line per chapter for the journey map (keyed by chapter id).
 const BLURBS = {
+  intro: "What a language model actually does, the road ahead, and how to use this site.",
   text: "How your words become token ids, and the ids become points in space.",
   transformer: "Neurons, attention and position: how “apple” learns which apple it is.",
   generation: "Scoring every possible next token, sampling one, and how much the model can see.",
@@ -16,21 +17,18 @@ const BLURBS = {
   recap: "The whole pipeline on one screen.",
 };
 
-// The hero: an apple in space. The same toy 3D word space as the embeddings
-// and context steps; asking a question pulls apple's meaning toward the
-// computer or the fruit neighbourhood. Illustrative values.
+// The hero: an apple in space. A teaser, not a lesson: the same toy 3D word
+// space as the embeddings step turns slowly while questions play, and apple
+// drifts toward whichever meaning the question points at. Explaining why is
+// the course's job. Illustrative values.
 const QUESTIONS = [
-  { id: "bare", text: "apple", triggers: [], sense: null, pull: 0,
-    note: "Related words clump together: computer words on one side, fruit words on the other, unrelated words like river and Tuesday off on their own. On its own, apple floats between the two clumps." },
-  { id: "chip", text: "How much faster is the new Apple chip?", triggers: ["faster", "chip", "new"], sense: "tech", pull: 0.72,
-    note: "“new”, “faster” and “chip” live in the tech neighbourhood. Attention blends them in, and apple drifts toward computer." },
-  { id: "orchard", text: "Is that apple ripe enough to pick from the tree?", triggers: ["ripe", "pick", "tree"], sense: "fruit", pull: 0.74,
-    note: "“ripe”, “pick” and “tree” are orchard words, so apple slides toward the fruit." },
-  { id: "screen", text: "Does the Apple laptop screen support that software update?", triggers: ["laptop", "screen", "software", "update"], sense: "tech", pull: 0.7,
-    note: "“laptop”, “screen” and “software”: unmistakably the company." },
-  { id: "pie", text: "Which apple makes the best pie or juice?", triggers: ["pie", "juice"], sense: "fruit", pull: 0.66,
-    note: "Baking and juicing: apple settles on the fruit side." },
+  { id: "bare", text: "apple", triggers: [], sense: null, pull: 0 },
+  { id: "chip", text: "How much faster is the new Apple chip?", triggers: ["faster", "chip", "new"], sense: "tech", pull: 0.72 },
+  { id: "orchard", text: "Is that apple ripe enough to pick from the tree?", triggers: ["ripe", "pick", "tree"], sense: "fruit", pull: 0.74 },
+  { id: "screen", text: "Does the Apple laptop screen support that software update?", triggers: ["laptop", "screen", "software", "update"], sense: "tech", pull: 0.7 },
+  { id: "pie", text: "Which apple makes the best pie or juice?", triggers: ["pie", "juice"], sense: "fruit", pull: 0.66 },
 ];
+const VERDICT = { tech: "the company", fruit: "the fruit" };
 
 const A = WORD.apple.v;
 const senseVec = (q) => {
@@ -38,8 +36,7 @@ const senseVec = (q) => {
   const c = q.sense === "tech" ? TECH_C : FRUIT_C;
   return [0, 1, 2].map((k) => A[k] + q.pull * (c[k] - A[k]));
 };
-const HERO_CENTER = { x: 0, y: 0.3, z: -0.3 };
-const COS_ROWS = [{ id: "computer", color: C.tech }, { id: "fruit", color: C.fruit }];
+const HERO_CENTER = { x: 0, y: 0.02, z: -0.3 };
 
 function Question({ q }) {
   return q.text.split(/(\s+)/).map((part, i) => {
@@ -49,90 +46,54 @@ function Question({ q }) {
   });
 }
 
-function HeroDemo() {
+function HeroSpace() {
   const reduced = useReducedMotion();
   const [idx, setIdx] = useState(1);
   const [auto, setAuto] = useState(!reduced);
   const q = QUESTIONS[idx];
   const target = senseVec(q);
-  const v = [useTween(target[0], 4), useTween(target[1], 4), useTween(target[2], 4)];
+  const v = [useTween(target[0], 3), useTween(target[1], 3), useTween(target[2], 3)];
   const moved = Math.hypot(v[0] - A[0], v[1] - A[1], v[2] - A[2]);
 
   useEffect(() => {
     if (!auto || reduced) return undefined;
-    const id = setInterval(() => setIdx((i) => (i + 1) % QUESTIONS.length), 4200);
+    const id = setInterval(() => setIdx((i) => (i + 1) % QUESTIONS.length), 4000);
     return () => clearInterval(id);
   }, [auto, reduced]);
-  const pick = (i) => { setAuto(false); setIdx(i); };
-
-  // phones show the questions as one swipeable row: keep the active one in view
-  // by scrolling the row itself (never the page)
-  const rowRef = useRef(null);
-  useEffect(() => {
-    const row = rowRef.current;
-    const chip = row?.children[idx];
-    if (!row || !chip || row.scrollWidth <= row.clientWidth) return;
-    const left = chip.offsetLeft - row.offsetLeft - 12;
-    row.scrollTo({ left, behavior: reduced ? "auto" : "smooth" });
-  }, [idx, reduced]);
+  const step = (d) => { setAuto(false); setIdx((i) => (i + d + QUESTIONS.length) % QUESTIONS.length); };
 
   const triggerWords = new Set(q.triggers);
   const points = [
     ...WORDS.filter((w) => w.group !== "apple").map((w) => {
       const hit = triggerWords.has(w.id), anchor = w.id === "computer" || w.id === "fruit";
-      // once apple has moved into a clump, labels of the words right around it would collide with
-      // apple's own: their dots stay (the clump is still visible), the sentence and bars name the clues
+      // labels right around a moved apple would collide with its own; the dots stay
       const crowded = moved > 0.15 && Math.hypot(w.v[0] - v[0], w.v[1] - v[1], w.v[2] - v[2]) < 0.42;
-      // every word keeps a (faded) label so you can see related words clumping together
       return { ...w, dim: !hit && !anchor, ring: hit, bold: hit || anchor, label: crowded ? "" : w.label };
     }),
-    { id: "static", label: moved > 0.15 ? "apple on its own" : "", group: "apple", ghost: true, below: true, p: toXYZ(A) },
-    { id: "ctx", label: "apple", group: "apple", bold: true, size: 1.25, below: true, p: toXYZ(v) },
+    { id: "static", label: "", group: "apple", ghost: true, p: toXYZ(A) },
+    { id: "ctx", label: "apple", group: "apple", bold: true, size: 1.3, below: true, p: toXYZ(v) },
   ];
   const lines = [{ a: toXYZ(A), b: toXYZ(v), color: C.apple, dash: "4 4", width: 1.5, opacity: Math.min(1, moved * 6) }];
 
   return (
-    <div className="lp-demo">
-      <div className="lp-demo-head">
-        <span className="lp-eyebrow">Ask it something · drag to rotate</span>
-        {auto && !reduced && <button className="lp-link" onClick={() => setAuto(false)}>Pause</button>}
-      </div>
-      <div className="lp-chips" role="group" aria-label="Choose a question" ref={rowRef}>
-        {QUESTIONS.map((x, i) => (
-          <button key={x.id} className={`lp-chip ${i === idx ? "is-on" : ""}`} aria-pressed={i === idx} onClick={() => pick(i)}>
-            {x.text}
-          </button>
-        ))}
+    <figure className="lp-space-hero" aria-label="An apple in space: a 3D map of words">
+      <div className="lp-prompt">
+        <button className="lp-arrow" onClick={() => step(-1)} aria-label="Previous question">‹</button>
+        <p className="lp-prompt-text" aria-live="polite"><span><Question q={q} /></span></p>
+        <button className="lp-arrow" onClick={() => step(1)} aria-label="Next question">›</button>
       </div>
       <div className="lp-space">
-        <Scene points={points} lines={lines} center={HERO_CENTER} height={300} width={520} zoom={0.8} axisLabels={false}
-          initialRot={0.12} phoneMaxAspect={0.8}
-          ariaLabel={`3D word space: for “${q.text}”, apple sits nearer the ${q.sense === "tech" ? "computer" : q.sense === "fruit" ? "fruit" : "middle"} words. Drag to rotate.`} />
+        <Scene points={points} lines={lines} center={HERO_CENTER} height={400} width={560} zoom={0.64} axisLabels={false}
+          initialRot={0.12} phoneMaxAspect={0.8} autoRotate
+          ariaLabel={`Words as points in space: computer words cluster on one side, fruit words on the other. For “${q.text}”, apple sits ${q.sense ? `nearer the ${q.sense === "tech" ? "computer" : "fruit"} words` : "between them"}. Drag to rotate.`} />
       </div>
-      <div className="lp-legend" aria-hidden="true">
-        <span><i style={{ background: C.tech }} />computer words</span>
-        <span><i style={{ background: C.fruit }} />fruit words</span>
-        <span><i style={{ background: C.muted }} />unrelated</span>
-      </div>
-      <div className="lp-cos" aria-label="How close apple is to each meaning (cosine similarity)">
-        {COS_ROWS.map((r) => {
-          const val = cos(v, WORD[r.id].v);
-          return (
-            <div key={r.id} className="lp-cos-row">
-              <span>{r.id}</span>
-              <span className="lp-cos-track"><span style={{ width: `${Math.max(3, Math.min(1, val) * 100)}%`, background: r.color }} /></span>
-              <b>{val.toFixed(2)}</b>
-            </div>
-          );
-        })}
-      </div>
-      <p className="lp-sentence"><Question q={q} /></p>
-      <p className="lp-note">{q.note}</p>
-      <p className="lp-small">
-        Shown: where apple’s meaning lands by the end of the question. The model only looks back, so clues after the word resolve it
-        further along; chapter 2 shows how. Positions are illustrative.
-      </p>
-    </div>
+      <figcaption className="lp-verdict">
+        {q.sense
+          ? <>Which apple? <b className={q.sense === "tech" ? "lp-w-tech" : "lp-w-fruit"}>{VERDICT[q.sense]}</b></>
+          : <>Which apple? <b>could be either</b></>}
+        <span className="lp-verdict-hint">{auto && !reduced ? "drag to turn the space" : "‹ › for another question · drag to turn"}</span>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -167,8 +128,8 @@ export default function Landing({ visited, theme, toggleTheme }) {
             <div className="kicker">How large language models work</div>
             <h1 className="lp-title">An apple in space<span className="lp-dot">.</span></h1>
             <p className="lp-lede">
-              To a language model, every word is a point in space. <b className="lp-w-apple">apple</b> sits halfway
-              between computers and fruit, until your question pulls it one way or the other.
+              To a language model, every word is a point in space, and words that mean similar things clump together.
+              <b className="lp-w-apple"> apple</b> sits between computers and fruit, until your question pulls it one way or the other.
             </p>
             <p className="lp-lede lp-lede-2">
               Follow that one word from the moment you type it to the answer that comes back, then see how the model
@@ -186,7 +147,7 @@ export default function Landing({ visited, theme, toggleTheme }) {
                   <a className="btn secondary lp-btn" href={`#/${first.id}`}>Start again</a>
                 </>
               ) : (
-                <a className="btn lp-btn" href={`#/${first.id}`}>Start reading →</a>
+                <a className="btn lp-btn" href={`#/${first.id}`}>Start with the introduction →</a>
               )}
             </div>
             <ul className="lp-facts">
@@ -196,7 +157,7 @@ export default function Landing({ visited, theme, toggleTheme }) {
               {readCount > 0 && <li><b>{readCount}</b> of {STEPS.length} read on this device</li>}
             </ul>
           </div>
-          <HeroDemo />
+          <HeroSpace />
         </section>
 
         <section className="lp-journey" aria-labelledby="lp-journey-title">

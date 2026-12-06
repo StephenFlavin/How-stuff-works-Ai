@@ -43,12 +43,13 @@ function extent(ps, rot0, swing = 0.45) {
  * active: id to emphasise; onHover(id|null) (mouse/keyboard only), onSelect(id)
  *   fires on a tap or click: the nearest point within a generous radius wins,
  *   so small, crowded markers are easy to hit with a finger.
+ * autoRotate: turn slowly on its own (paused while dragging, off with reduced motion).
  * On phones (< 520px wide) the scene is laid out at its real pixel width:
  *   the cloud is fitted to the width over a full turn of rotation, and the height
  *   hugs it (capped at phoneMaxAspect x width).
  */
-export function Scene({ points, lines = [], active, onHover, onSelect, center = ORIGIN, width: maxW = 600, height: maxH = 430, zoom: baseZoom = 0.62, initialRot = 0.35, axisLabels = true, phoneMaxAspect = 1.1, ariaLabel = "3D plot of word vectors. Drag to rotate." }) {
-  const [rot, handlers] = useDragRotate(initialRot);
+export function Scene({ points, lines = [], active, onHover, onSelect, center = ORIGIN, width: maxW = 600, height: maxH = 430, zoom: baseZoom = 0.62, initialRot = 0.35, axisLabels = true, phoneMaxAspect = 1.1, autoRotate = false, ariaLabel = "3D plot of word vectors. Drag to rotate." }) {
+  const [rot, handlers] = useDragRotate(initialRot, { autoRotate, speed: 0.07 });
   const [measureRef, boxW] = useElementWidth(maxW);
   const svgRef = useRef(null);
   const down = useRef(null);

@@ -7,25 +7,27 @@ following one ambiguous word (*apple*: fruit or computer?) all the way through.
 
 ## What's inside
 
-Twenty-two interactive steps in seven chapters:
+Twenty-three interactive steps in eight chapters:
 
 | Chapter | Steps |
 |---|---|
-| 1 · Text into numbers | tokens · embeddings |
-| 2 · Inside the model | what a neural network does · attention · position (RoPE) · the transformer block · context bends meaning |
-| 3 · Writing an answer | one token at a time · sampling (temperature, top-p) · context window & KV cache |
-| 4 · How it learns | loss & gradient descent · backpropagation · scaling laws |
-| 5 · Becoming an assistant | SFT & preferences (RLHF/DPO) · reinforcement learning (GRPO, reward models) · LoRA · tools & MCP · retrieval (RAG, chunking, embedding models, vector databases) |
-| 6 · In practice | quantisation · cost (prefill vs decode, output pricing, cached tokens) · evaluation (benchmarks, contamination, LLM judges) |
-| 7 · Recap | the whole pipeline |
+| 1 · Start here | what a language model does (guess the next word, the answer loop, the road ahead) |
+| 2 · Text into numbers | tokens · embeddings |
+| 3 · Inside the model | what a neural network does · attention · position (RoPE) · the transformer block · context bends meaning |
+| 4 · Writing an answer | one token at a time · sampling (temperature, top-p) · context window & KV cache |
+| 5 · How it learns | loss & gradient descent · backpropagation · scaling laws |
+| 6 · Becoming an assistant | SFT & preferences (RLHF/DPO) · reinforcement learning (GRPO, reward models) · LoRA · tools & MCP · retrieval (RAG, chunking, embedding models, vector databases) |
+| 7 · In practice | quantisation · cost (prefill vs decode, output pricing, cached tokens) · evaluation (benchmarks, contamination, LLM judges) |
+| 8 · Recap | the whole pipeline |
 
 Every step pairs a short explanation with an interactive visual (sliders,
 toggles, step-throughs, live training) built on real computed numbers; figures
 that are approximate or illustrative say so on the page. Dotted-underlined
 terms open a glossary definition.
 
-- **Landing page** (`#/`): a short intro, a live "which apple?" demo, and a map
-  of every chapter showing which steps you've read, with a button to continue
+- **Landing page** (`#/`): the "apple in space" teaser (a slowly turning word
+  space where related words clump together, and questions pull *apple* toward
+  the company or the fruit), and a map of every chapter showing which steps you've read, with a button to continue
   where you left off.
 - **Navigation:** every step has a deep link (`#/attention`); the ← → keys move
   between steps (← on the first step returns home); the sidebar marks steps

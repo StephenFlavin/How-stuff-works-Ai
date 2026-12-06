@@ -34,8 +34,10 @@ async function run(viewport, theme, tag) {
   await page.waitForSelector(".landing .lp-step a");
   if (!only || only.includes("home")) {
     if (args.interact) {
-      for (const b of (await page.$$(".lp-chip")).slice(0, 6)) {
-        try { await b.click({ timeout: 500 }); await page.waitForTimeout(80); } catch { /* detached */ }
+      for (const b of await page.$$(".lp-arrow")) {
+        for (let k = 0; k < 3; k++) {
+          try { await b.click({ timeout: 500 }); await page.waitForTimeout(80); } catch { /* detached */ }
+        }
       }
       await page.waitForTimeout(300);
     }
