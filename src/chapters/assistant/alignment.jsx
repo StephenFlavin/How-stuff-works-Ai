@@ -21,7 +21,9 @@ export function Body() {
       </p>
       <p>
         <Term k="SFT">Supervised fine-tuning</Term> shows it somewhere between ten thousand and a million carefully written
-        conversations. It is still next-token prediction, but the loss is only counted on the assistant's reply, so the model learns
+        conversations. Each conversation is flattened into one token sequence by a{" "}
+        <Term k="chat template">chat template</Term>: special tokens mark where the system instructions, the user and the
+        assistant each start and stop, and the assistant's turn ends with an end-of-turn token. It is still next-token prediction, but the loss is only counted on the assistant's reply, so the model learns
         to <i>answer</i>, not to imitate the user.
       </p>
       <p>

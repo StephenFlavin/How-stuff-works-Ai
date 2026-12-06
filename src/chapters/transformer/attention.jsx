@@ -44,7 +44,7 @@ const HEADS = {
   },
   prev: {
     label: "previous token", short: "Previous-token head",
-    about: "Uses position (via rotation, as on the last step): each query points at position i − 1, so every token looks at its left neighbour. Handy for phrases like “an Apple”.",
+    about: "Uses position (via rotation, explained in the next step): each query points at position i − 1, so every token looks at its left neighbour. Handy for phrases like “an Apple”.",
     q: (x, i) => [8 * Math.cos((i - 1) * PHI), 8 * Math.sin((i - 1) * PHI), 0, 0],
     k: (x, j) => [Math.cos(j * PHI), Math.sin(j * PHI), 0, 0],
   },
@@ -83,7 +83,8 @@ export function Body() {
   return (
     <>
       <p>
-        This is how <b style={{ color: C.apple }}>apple</b> finds out which apple it is. Each token makes
+        This is how <b style={{ color: C.apple }}>apple</b> finds out which apple it is. Each token multiplies its
+        vector by three learned <Term k="weight">weight</Term> matrices (one <Term k="layer">layer</Term> each, as in the last step) to make
         three vectors: a <Term k="query">query</Term> (what am I looking for?), a{" "}
         <Term k="key">key</Term> (what do I offer?) and a <Term k="value">value</Term> (what I hand
         over if picked).

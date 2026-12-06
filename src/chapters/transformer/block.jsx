@@ -20,8 +20,10 @@ export function Body() {
         block reads a copy, works out an update, and <b>adds</b> that update back on.
       </p>
       <p>
-        A block has two parts. <b>Attention</b> mixes in information from other tokens (the previous
-        step). The <Term k="MLP">MLP</Term> then works on each token by itself, recalling facts like
+        A block has two parts. <b>Attention</b> mixes in information from other tokens (two steps
+        back). The <Term k="MLP">MLP</Term> then works on each token by itself: it is the small two-layer
+        network from the start of this chapter, widening the vector about 4×, bending it, and narrowing it
+        back. That is where facts get recalled, like
         &ldquo;Apple next to <i>chip</i> is the company&rdquo;. Before each part, the copy is
         rescaled by <Term k="RMSNorm">RMSNorm</Term> so its size stays steady however much has been
         added.

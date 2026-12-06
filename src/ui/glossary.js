@@ -8,6 +8,13 @@ export const GLOSSARY = {
   "vector": "An ordered list of numbers. Here, the coordinates of a point in the model's space.",
   "dot product": "Multiply two vectors element-by-element and add it all up. Bigger means they point in more similar directions (and/or are longer).",
   "cosine similarity": "The angle between two vectors, ignoring their length. 1 = same direction, 0 = unrelated, −1 = opposite.",
+  // neural networks
+  "neural network": "A function built from many simple units (neurons) in layers. Each layer multiplies its input by a weight matrix, adds a bias and bends the result with a nonlinearity.",
+  "neuron": "One unit of a network: a weighted sum of its inputs plus a bias, passed through a nonlinearity. It acts as a detector for one pattern.",
+  "weight": "A learned number that says how strongly one input counts towards one neuron. Training adjusts every weight.",
+  "bias": "A learned number added to a neuron's weighted sum, shifting how easily it switches on.",
+  "nonlinearity": "The bend applied after each weighted sum (ReLU, GELU, …). Without it, any stack of layers collapses into a single straight-line function.",
+  "layer": "A row of neurons that all read the same input. Computed together as one matrix multiplication.",
   // transformer
   "attention": "The step where each token looks back at earlier tokens and pulls in a blend of their information, weighted by relevance.",
   "query": "What a token is looking for. Compared against every earlier token's key to decide where to attend.",
@@ -41,6 +48,8 @@ export const GLOSSARY = {
   "parameter": "One learned number (a weight). Modern models have billions of them.",
   "pretraining": "The first, largest training stage: next-token prediction over trillions of tokens of raw text.",
   // assistant
+  "chat template": "The fixed format that turns a conversation into one token sequence, with special tokens marking each speaker's turn (system, user, assistant) and where it ends.",
+  "hallucination": "A fluent, confident answer that is false. The model produces the most plausible continuation, which is not always a true one.",
   "post-training": "Everything after pretraining (fine-tuning, preference tuning, RL) that turns a base model into a useful assistant.",
   "reference model": "A frozen copy of the model from before a training stage, used to measure (and limit) how far the new model drifts.",
   "base model": "A model after pretraining only — a powerful autocomplete with no particular instinct to answer or help.",

@@ -7,12 +7,12 @@ following one ambiguous word (*apple*: fruit or computer?) all the way through.
 
 ## What's inside
 
-Fifteen interactive steps in six chapters:
+Sixteen interactive steps in six chapters:
 
 | Chapter | Steps |
 |---|---|
 | 1 · Text into numbers | tokens · embeddings |
-| 2 · Inside the transformer | position (RoPE) · attention · the transformer block · context bends meaning |
+| 2 · Inside the model | what a neural network does · attention · position (RoPE) · the transformer block · context bends meaning |
 | 3 · Writing an answer | one token at a time · sampling (temperature, top-p) · context window & KV cache |
 | 4 · How it learns | loss & gradient descent · backpropagation |
 | 5 · Becoming an assistant | SFT & preferences (RLHF/DPO) · reinforcement learning (GRPO, reward models) · LoRA |

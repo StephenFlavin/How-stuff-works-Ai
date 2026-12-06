@@ -33,6 +33,11 @@ export function Body() {
         possible: grammar to know a verb comes next, facts to finish “the capital of France is”, and reasoning
         patterns to continue a worked argument. Nothing is stored in a lookup table; it is all squeezed into the weights.
       </p>
+      <p>
+        The flip side: the model learns what <i>sounds</i> right, not what has been checked. When its weights hold no
+        reliable answer it still produces the most plausible-looking continuation, fluent and confident. That is a{" "}
+        <Term k="hallucination">hallucination</Term>, and sampling can only change which plausible guess comes out, not whether it is true.
+      </p>
       <p className="aside">
         Numbers here are illustrative, with a vocabulary of about 50,000 tokens and an 8-number h (real
         models use thousands). We take the top token each time (greedy); the next step shows how
