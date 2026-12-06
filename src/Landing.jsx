@@ -21,7 +21,7 @@ const BLURBS = {
 // computer or the fruit neighbourhood. Illustrative values.
 const QUESTIONS = [
   { id: "bare", text: "apple", triggers: [], sense: null, pull: 0,
-    note: "On its own, apple floats between the computer words and the fruit words: one point for both meanings." },
+    note: "Related words clump together: computer words on one side, fruit words on the other, unrelated words like river and Tuesday off on their own. On its own, apple floats between the two clumps." },
   { id: "chip", text: "How much faster is the new Apple chip?", triggers: ["faster", "chip", "new"], sense: "tech", pull: 0.72,
     note: "“new”, “faster” and “chip” live in the tech neighbourhood. Attention blends them in, and apple drifts toward computer." },
   { id: "orchard", text: "Is that apple ripe enough to pick from the tree?", triggers: ["ripe", "pick", "tree"], sense: "fruit", pull: 0.74,
@@ -78,12 +78,13 @@ function HeroDemo() {
 
   const triggerWords = new Set(q.triggers);
   const points = [
-    ...WORDS.filter((w) => w.group === "tech" || w.group === "fruit").map((w) => {
+    ...WORDS.filter((w) => w.group !== "apple").map((w) => {
       const hit = triggerWords.has(w.id), anchor = w.id === "computer" || w.id === "fruit";
-      // once apple has moved next to its anchor word, that label would collide with apple's own: the bars name it
-      // and a clue word sitting right next to apple would too: its ring stays, the sentence below names it
-      const crowded = (anchor && q.sense && w.group === q.sense) || (hit && Math.hypot(w.v[0] - v[0], w.v[1] - v[1], w.v[2] - v[2]) < 0.35);
-      return { ...w, dim: !hit && !anchor, ring: hit, bold: hit || anchor, label: (hit || anchor) && !crowded ? w.label : "" };
+      // once apple has moved into a clump, labels of the words right around it would collide with
+      // apple's own: their dots stay (the clump is still visible), the sentence and bars name the clues
+      const crowded = moved > 0.15 && Math.hypot(w.v[0] - v[0], w.v[1] - v[1], w.v[2] - v[2]) < 0.42;
+      // every word keeps a (faded) label so you can see related words clumping together
+      return { ...w, dim: !hit && !anchor, ring: hit, bold: hit || anchor, label: crowded ? "" : w.label };
     }),
     { id: "static", label: moved > 0.15 ? "apple on its own" : "", group: "apple", ghost: true, below: true, p: toXYZ(A) },
     { id: "ctx", label: "apple", group: "apple", bold: true, size: 1.25, below: true, p: toXYZ(v) },
@@ -107,6 +108,11 @@ function HeroDemo() {
         <Scene points={points} lines={lines} center={HERO_CENTER} height={300} width={520} zoom={0.8} axisLabels={false}
           initialRot={0.12} phoneMaxAspect={0.8}
           ariaLabel={`3D word space: for “${q.text}”, apple sits nearer the ${q.sense === "tech" ? "computer" : q.sense === "fruit" ? "fruit" : "middle"} words. Drag to rotate.`} />
+      </div>
+      <div className="lp-legend" aria-hidden="true">
+        <span><i style={{ background: C.tech }} />computer words</span>
+        <span><i style={{ background: C.fruit }} />fruit words</span>
+        <span><i style={{ background: C.muted }} />unrelated</span>
       </div>
       <div className="lp-cos" aria-label="How close apple is to each meaning (cosine similarity)">
         {COS_ROWS.map((r) => {
