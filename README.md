@@ -24,8 +24,12 @@ toggles, step-throughs, live training) built on real computed numbers; figures
 that are approximate or illustrative say so on the page. Dotted-underlined
 terms open a glossary definition.
 
+- **Landing page** (`#/`): a short intro, a live "which apple?" demo, and a map
+  of every chapter showing which steps you've read, with a button to continue
+  where you left off.
 - **Navigation:** every step has a deep link (`#/attention`); the ← → keys move
-  between steps; the sidebar marks steps you've visited.
+  between steps (← on the first step returns home); the sidebar marks steps
+  you've visited.
 - **Phones and tablets:** on narrow screens the visual comes first and stays in
   view while you read, a bottom bar handles back / next, and visuals are laid
   out for the real screen width with touch-sized controls (tap replaces hover).
@@ -36,6 +40,7 @@ terms open a glossary definition.
 ```
 src/
   App.jsx              shell: sidebar, drawer and bottom bar, routing, pager, theme
+  Landing.jsx          the landing page at #/ (hero demo + chapter map)
   content.js           table of contents (chapters → steps)
   chapters/<chapter>/  one module per step (<id>.jsx: exports meta, Body, Visual),
                        with larger visuals split into helper files beside it
@@ -91,6 +96,7 @@ node tests/mobile-audit.mjs --base http://localhost:4173/ --states   # every ste
 node tests/mobile-audit.mjs --base http://localhost:4173/ --only lora --devices 360,tablet --shots shots/
 ```
 
+Both scripts also check the landing page, under the id `home`.
 The audit's devices are `360`, `390`, `landscape` and `tablet`; `--states` also
 clicks through each toggle inside the visual; `--json out.json` saves the
 measurements. It ends with "N view(s) with problems", which should be 0.

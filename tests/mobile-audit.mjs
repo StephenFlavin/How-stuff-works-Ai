@@ -10,6 +10,7 @@
 //        [--only a,b] [--devices 360,390,landscape,tablet] [--states]
 //        [--shots dir] [--json out.json]
 //
+// The landing page is audited as "home" (the whole page is measured).
 // --states: also visits every state reachable from the visual's segmented
 // toggles (each button of each .seg group, one group at a time).
 import { chromium, devices } from "playwright";
@@ -40,7 +41,7 @@ const OPTS = { MIN_FONT: 11, MIN_TAP: 32 };
 function measure(page) {
   return page.evaluate(({ MIN_FONT, MIN_TAP }) => {
     const vw = document.documentElement.clientWidth;
-    const vis = document.querySelector(".visual");
+    const vis = document.querySelector(".visual") || document.querySelector(".landing");
     const out = { pageOverflow: document.documentElement.scrollWidth - vw, wide: [], smallText: {}, smallTaps: [], visualHeight: 0 };
     if (!vis) return out;
     out.visualHeight = Math.round(vis.getBoundingClientRect().height);
@@ -94,11 +95,12 @@ for (const device of DEVICES) {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.goto(base);
-  await page.waitForSelector(".toc-step a", { state: "attached" });
-  const ids = await page.$$eval(".toc-step a", (as) => as.map((a) => a.getAttribute("href").replace("#/", "")));
+  // the bare URL is the landing page ("home"); its journey map lists every step
+  await page.waitForSelector(".landing .lp-step a", { state: "attached" });
+  const ids = ["home", ...await page.$$eval(".lp-step a", (as) => as.map((a) => a.getAttribute("href").replace("#/", "")))];
   for (const id of ids) {
     if (only && !only.includes(id)) continue;
-    await page.evaluate((h) => { window.location.hash = h; }, `#/${id}`);
+    await page.evaluate((h) => { window.location.hash = h; }, id === "home" ? "#/" : `#/${id}`);
     await page.waitForTimeout(600);
     const states = [{ name: "default" }];
     if (args.states) {
@@ -121,7 +123,7 @@ for (const device of DEVICES) {
       r.errors = [...errors];
       ((report[id] ||= {})[device.tag] ||= {})[st.name] = r;
       if (shots) {
-        const vis = await page.$(".visual");
+        const vis = (await page.$(".visual")) || (await page.$(".landing"));
         const suffix = st.name === "default" ? "" : "-" + st.name.replace(/[^a-z0-9.]+/gi, "_");
         if (vis) await vis.screenshot({ path: `${shots}/${device.tag}-${id}${suffix}.png` });
       }
