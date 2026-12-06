@@ -24,7 +24,8 @@ export function Body() {
       <p>
         None of that was programmed by hand. <Term k="pretraining">Pretraining</Term> on next-token prediction set every weight;
         supervised examples and preference or reward training turned the autocomplete into an assistant; and small adapters such as
-        LoRA tailor it cheaply. {coarse ? "Tap" : "Hover or focus"} any stage for a one-line reminder, or press play to follow one token through.
+        LoRA tailor it cheaply. Tools and retrieval feed it facts its weights lack; quantisation and prompt caching make it
+        affordable to run; and evaluations check it does what it should. {coarse ? "Tap" : "Hover or focus"} any stage for a one-line reminder, or press play to follow one token through.
       </p>
     </>
   );

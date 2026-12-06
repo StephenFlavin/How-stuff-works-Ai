@@ -1,0 +1,4 @@
+// Placeholder: being built.
+export const meta = { title: "practice/cost", lede: "Coming soon.", layout: "split" };
+export function Body() { return <p>Coming soon.</p>; }
+export function Visual() { return <div />; }

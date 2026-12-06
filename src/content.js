@@ -17,14 +17,21 @@ import * as s_backprop from "./chapters/learning/backprop.jsx";
 import * as s_alignment from "./chapters/assistant/alignment.jsx";
 import * as s_rl from "./chapters/assistant/rl.jsx";
 import * as s_lora from "./chapters/assistant/lora.jsx";
+import * as s_scaling from "./chapters/learning/scaling.jsx";
+import * as s_tools from "./chapters/assistant/tools.jsx";
+import * as s_retrieval from "./chapters/assistant/retrieval.jsx";
+import * as s_quant from "./chapters/practice/quantisation.jsx";
+import * as s_cost from "./chapters/practice/cost.jsx";
+import * as s_evals from "./chapters/practice/evals.jsx";
 import * as s_recap from "./chapters/recap/recap.jsx";
 
 export const CHAPTERS = [
   { id: "text", title: "Text into numbers", steps: [{ id: "tokens", mod: s_tokens }, { id: "embeddings", mod: s_embeddings }] },
   { id: "transformer", title: "Inside the model", steps: [{ id: "network", mod: s_network }, { id: "attention", mod: s_attention }, { id: "position", mod: s_position }, { id: "block", mod: s_block }, { id: "context", mod: s_context }] },
   { id: "generation", title: "Writing an answer", steps: [{ id: "generation", mod: s_generation }, { id: "sampling", mod: s_sampling }, { id: "context-window", mod: s_context_window }] },
-  { id: "learning", title: "How it learns", steps: [{ id: "learning", mod: s_learning }, { id: "backprop", mod: s_backprop }] },
-  { id: "assistant", title: "Becoming an assistant", steps: [{ id: "alignment", mod: s_alignment }, { id: "rl", mod: s_rl }, { id: "lora", mod: s_lora }] },
+  { id: "learning", title: "How it learns", steps: [{ id: "learning", mod: s_learning }, { id: "backprop", mod: s_backprop }, { id: "scaling", mod: s_scaling }] },
+  { id: "assistant", title: "Becoming an assistant", steps: [{ id: "alignment", mod: s_alignment }, { id: "rl", mod: s_rl }, { id: "lora", mod: s_lora }, { id: "tools", mod: s_tools }, { id: "retrieval", mod: s_retrieval }] },
+  { id: "practice", title: "In practice", steps: [{ id: "quantisation", mod: s_quant }, { id: "cost", mod: s_cost }, { id: "evals", mod: s_evals }] },
   { id: "recap", title: "Recap", steps: [{ id: "recap", mod: s_recap }] },
 ];
 

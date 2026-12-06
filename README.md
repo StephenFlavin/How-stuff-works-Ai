@@ -7,16 +7,17 @@ following one ambiguous word (*apple*: fruit or computer?) all the way through.
 
 ## What's inside
 
-Sixteen interactive steps in six chapters:
+Twenty-two interactive steps in seven chapters:
 
 | Chapter | Steps |
 |---|---|
 | 1 · Text into numbers | tokens · embeddings |
 | 2 · Inside the model | what a neural network does · attention · position (RoPE) · the transformer block · context bends meaning |
 | 3 · Writing an answer | one token at a time · sampling (temperature, top-p) · context window & KV cache |
-| 4 · How it learns | loss & gradient descent · backpropagation |
-| 5 · Becoming an assistant | SFT & preferences (RLHF/DPO) · reinforcement learning (GRPO, reward models) · LoRA |
-| 6 · Recap | the whole pipeline |
+| 4 · How it learns | loss & gradient descent · backpropagation · scaling laws |
+| 5 · Becoming an assistant | SFT & preferences (RLHF/DPO) · reinforcement learning (GRPO, reward models) · LoRA · tools & MCP · retrieval & vector databases |
+| 6 · In practice | quantisation · cost, prefill vs decode & prompt caching · evaluation |
+| 7 · Recap | the whole pipeline |
 
 Every step has a deep link (`#/attention`), and the ← → keys move between steps.
 There's a light/dark toggle, and the site respects reduced-motion settings.

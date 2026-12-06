@@ -28,7 +28,8 @@ export function Body() {
         During generation, the keys and values of earlier tokens never change, so the model stores them in a{" "}
         <Term k="KV cache">KV cache</Term> and only computes the <b>new row</b> each step. That turns a full
         recompute into a small update, but the cache lives in memory and grows with every token. At long lengths it
-        can rival the model’s own weights.
+        can rival the model’s own weights. Providers can even keep the cache of a repeated prompt between requests,
+        which is why cached tokens are cheaper (see <i>What a request costs</i>, in chapter 6).
       </p>
       <p className="aside">
         Tricks that help: <Term def="Several query heads share one key/value head, so the cache stores fewer K/V heads (e.g. 8 instead of 32) with little loss in quality.">grouped-query attention</Term>{" "}

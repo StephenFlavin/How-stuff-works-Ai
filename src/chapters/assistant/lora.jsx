@@ -26,7 +26,7 @@ export function Body() {
       <p>
         Slide the rank in tab 1: a handful of patterns already captures most of a real-looking update. For a 4096-wide,
         32-layer model, rank 8 on the query and value matrices is about 4 million numbers, under 0.1% of the model, and
-        the memory bill shrinks with it (tab 2). <Term k="QLoRA">QLoRA</Term> goes further by storing the frozen base in 4-bit.
+        the memory bill shrinks with it (tab 2). <Term k="QLoRA">QLoRA</Term> goes further by storing the frozen base in 4-bit (more on that in <i>Quantisation</i>, chapter 6).
       </p>
       <p>
         The result is an <Term k="adapter">adapter</Term>: a file of a few megabytes. Our <b>orchard</b> adapter turns a general model
